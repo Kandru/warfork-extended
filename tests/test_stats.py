@@ -120,11 +120,9 @@ class TestStatsInvariants(unittest.TestCase):
         store = (STATS / "store.as").read_text(encoding="utf-8")
         prune = store[store.index("void WE_Stats_PruneHistory") : store.index("void WE_Stats_LoadHistory")]
         self.assertIn('k.substr( 0, 2 ) != "h_"', prune)
-        self.assertEqual(
-            prune.count("WE_StoreDelete("), 1,
-            "history pruning must not delete summary keys",
-        )
+        self.assertNotIn("WE_StoreDelete( path, WE_Stats_PlayerLock( steamid ), we", prune)
         self.assertIn("WE_StoreDelete( path, WE_Stats_PlayerLock( steamid ), keys[i] );", prune)
+        self.assertIn("WE_StoreDelete( path, WE_Stats_PlayerLock( steamid ), k );", prune)
         self.assertIn("WE_STATS_MAX_HISTORY", prune)
         self.assertIn("WE_Stats_HistoryExpired", prune)
 
@@ -153,6 +151,40 @@ class TestStatsInvariants(unittest.TestCase):
         agg = (STATS / "aggregate.as").read_text(encoding="utf-8")
         self.assertIn("session.period == WE_Stats_CurrentPeriod()", agg)
         self.assertNotIn("m-", agg)
+
+    def test_mode_counters_and_race_records_are_wired(self):
+        catalog = (STATS / "catalog.as").read_text(encoding="utf-8")
+        for counter in (
+            "WE_STATS_ROUND_WINS",
+            "WE_STATS_BOMB_PICKUPS",
+            "WE_STATS_BOMB_PLANTS",
+            "WE_STATS_BOMB_DEFUSES",
+            "WE_STATS_FLAG_CAPTURES",
+            "WE_STATS_RACE_FINISHES",
+        ):
+            self.assertIn(counter, catalog)
+        runtime = (STATS / "runtime.as").read_text(encoding="utf-8")
+        for fn in ("WE_Stats_ModeEvent(", "WE_Stats_ModeTeamEvent(",
+                   "WE_Stats_ModeEventEntities(", "WE_Stats_RaceFinish("):
+            self.assertIn(fn, runtime)
+        store = (STATS / "store.as").read_text(encoding="utf-8")
+        self.assertIn("WE_Stats_FindRaceBest", store)
+        self.assertIn('k.substr( 0, 2 ) == "t_"', store)
+        commands = (STATS / "commands.as").read_text(encoding="utf-8")
+        self.assertIn("WE_Stats_ShowRaceBoard", commands)
+        self.assertIn('argsString.getToken( 0 ), "race"', commands)
+
+    def test_stock_gametype_adapters_cover_objectives(self):
+        adapters = (ROOT / "scripts/inject/adapters.py").read_text(encoding="utf-8")
+        for event in (
+            "bomb_pickup", "bomb_plant", "bomb_defuse", "round_win",
+            "flag_capture", "flag_steal", "flag_recovery", "flag_carrier_kill",
+        ):
+            self.assertIn(f'"{event}"', adapters)
+        self.assertIn("WE_Stats_RaceFinish", adapters)
+        self.assertIn("race-finish", adapters)
+        pipeline = (ROOT / "scripts/inject/pipeline.py").read_text(encoding="utf-8")
+        self.assertIn("apply_stats_adapters(progs)", pipeline)
 
     def test_pagination_is_shared(self):
         console = (ROOT / "src/we/utils/pagination.as").read_text(encoding="utf-8")

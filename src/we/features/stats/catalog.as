@@ -2,7 +2,7 @@
 // formatting helpers. Counter values are primitives so summaries remain
 // additive; ratios are never persisted.
 
-const int WE_STATS_VERSION = 2;
+const int WE_STATS_VERSION = 3;
 
 // Per-player, additive counters (seconds keep totals well inside int range).
 const int WE_STATS_SESSIONS = 0;
@@ -32,7 +32,16 @@ const int WE_STATS_ACCURACY_DAMAGE = 23;
 const int WE_STATS_HEALTH_TAKEN = 24;
 const int WE_STATS_ARMOR_TAKEN = 25;
 const int WE_STATS_AWARDS = 26;
-const int WE_STATS_BASE_COUNT = 27;
+const int WE_STATS_ROUND_WINS = 27;
+const int WE_STATS_BOMB_PICKUPS = 28;
+const int WE_STATS_BOMB_PLANTS = 29;
+const int WE_STATS_BOMB_DEFUSES = 30;
+const int WE_STATS_FLAG_CAPTURES = 31;
+const int WE_STATS_FLAG_STEALS = 32;
+const int WE_STATS_FLAG_RECOVERIES = 33;
+const int WE_STATS_FLAG_CARRIER_KILLS = 34;
+const int WE_STATS_RACE_FINISHES = 35;
+const int WE_STATS_BASE_COUNT = 36;
 
 const int WE_STATS_AMMO_STAT_COUNT = 5;
 const int WE_STATS_AMMO_SHOTS = 0;
@@ -59,6 +68,24 @@ const String WE_STATS_SCOPE_MONTH = "month";
 const String WE_STATS_PREFIX = "warfork-extended/stats/";
 const String WE_STATS_INDEX_PATH = "warfork-extended/stats/index.txt";
 const String WE_STATS_INDEX_LOCK = "stats_index";
+
+class WE_StatsRaceBest
+{
+    String steamid;
+    String name;
+    String map;
+    int timeMs;
+    uint updated;
+
+    WE_StatsRaceBest()
+    {
+        this.steamid = "";
+        this.name = "";
+        this.map = "";
+        this.timeMs = 0;
+        this.updated = 0;
+    }
+};
 
 class WE_StatsSummary
 {
@@ -113,6 +140,8 @@ class WE_StatsParticipant
     float fracTeamDealt;
     float fracTeamTaken;
     float fracSelf;
+    int raceBestMs;
+    bool raceBestDirty;
     int[] counters;
 
     WE_StatsParticipant()
@@ -140,6 +169,8 @@ class WE_StatsParticipant
         this.fracTeamDealt = 0.0f;
         this.fracTeamTaken = 0.0f;
         this.fracSelf = 0.0f;
+        this.raceBestMs = 0;
+        this.raceBestDirty = false;
         this.counters.resize( WE_STATS_COUNT );
         for ( int i = 0; i < WE_STATS_COUNT; i++ )
             this.counters[i] = 0;
@@ -199,7 +230,6 @@ class WE_StatsRow
     int rd;
     int rated;
     bool live;
-    bool hasSummary;
     int[] counters;
 
     WE_StatsRow()
@@ -213,7 +243,6 @@ class WE_StatsRow
         this.rd = WE_STATS_RD_START;
         this.rated = 0;
         this.live = false;
-        this.hasSummary = false;
         this.counters.resize( WE_STATS_COUNT );
         for ( int i = 0; i < WE_STATS_COUNT; i++ )
             this.counters[i] = 0;
@@ -297,6 +326,43 @@ String WE_Stats_ScopeLabel( const String &in scope )
     if ( scope == WE_STATS_SCOPE_ALL )
         return "Overall";
     return "Month " + WE_Stats_CurrentPeriod();
+}
+
+
+int WE_Stats_ModeCounter( const String &in event )
+{
+    if ( event == "round_win" )
+        return WE_STATS_ROUND_WINS;
+    if ( event == "bomb_pickup" )
+        return WE_STATS_BOMB_PICKUPS;
+    if ( event == "bomb_plant" )
+        return WE_STATS_BOMB_PLANTS;
+    if ( event == "bomb_defuse" )
+        return WE_STATS_BOMB_DEFUSES;
+    if ( event == "flag_capture" )
+        return WE_STATS_FLAG_CAPTURES;
+    if ( event == "flag_steal" )
+        return WE_STATS_FLAG_STEALS;
+    if ( event == "flag_recovery" )
+        return WE_STATS_FLAG_RECOVERIES;
+    if ( event == "flag_carrier_kill" )
+        return WE_STATS_FLAG_CARRIER_KILLS;
+    return -1;
+}
+
+String WE_Stats_FmtRaceTime( int timeMs )
+{
+    if ( timeMs < 0 )
+        timeMs = 0;
+    int minutes = timeMs / 60000;
+    int seconds = ( timeMs % 60000 ) / 1000;
+    int millis = timeMs % 1000;
+    String ms = "" + millis;
+    if ( millis < 100 )
+        ms = "0" + ms;
+    if ( millis < 10 )
+        ms = "00" + ms;
+    return "" + minutes + ":" + WE_Pad2( seconds ) + "." + ms;
 }
 
 String WE_Stats_AmmoLabel( int ammo )

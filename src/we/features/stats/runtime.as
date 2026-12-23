@@ -622,6 +622,68 @@ void WE_Stats_OnDamage( Client @client, const String &args )
     }
 }
 
+void WE_Stats_ModeEvent( Client @client, const String &event, int amount )
+{
+    if ( amount <= 0 || !WE_Stats_EventsAllowed() || @client == null || client.isBot() )
+        return;
+    int counter = WE_Stats_ModeCounter( event );
+    if ( counter < 0 )
+        return;
+    WE_StatsParticipant@ p = WE_Stats_EnsureParticipant( client );
+    if ( @p == null )
+        return;
+    p.counters[counter] += amount;
+}
+
+void WE_Stats_ModeEventEntities( array<Entity @> @entities, const String &event, int amount )
+{
+    if ( @entities == null || amount <= 0 || !WE_Stats_EventsAllowed() )
+        return;
+    for ( uint i = 0; i < entities.length(); i++ )
+    {
+        Entity @ent = entities[i];
+        if ( @ent != null && @ent.client != null )
+            WE_Stats_ModeEvent( ent.client, event, amount );
+    }
+}
+
+void WE_Stats_ModeTeamEvent( int team, const String &event, int amount )
+{
+    if ( amount <= 0 || !WE_Stats_EventsAllowed() )
+        return;
+    Team @teamRef = @G_GetTeam( team );
+    if ( @teamRef == null )
+        return;
+    for ( int i = 0; @teamRef.ent( i ) != null; i++ )
+    {
+        Entity @ent = teamRef.ent( i );
+        if ( @ent != null && @ent.client != null )
+            WE_Stats_ModeEvent( ent.client, event, amount );
+    }
+}
+
+void WE_Stats_RaceFinish( Client @client, uint timeMs )
+{
+    if ( !WE_Stats_EventsAllowed() || @client == null || client.isBot() )
+        return;
+    if ( timeMs == 0 || timeMs > 86400000 )
+        return;
+    WE_StatsParticipant@ p = WE_Stats_EnsureParticipant( client );
+    if ( @p == null )
+        return;
+
+    int timeInt = int( timeMs );
+    p.counters[WE_STATS_RACE_FINISHES] += 1;
+    if ( p.raceBestMs == 0 || timeInt < p.raceBestMs )
+        p.raceBestMs = timeInt;
+
+    bool improved = false;
+    WE_Stats_UpdateRaceBest( p.steamid, p.name, weStatsSession.map, timeInt,
+        WE_UnixSeconds(), improved );
+    if ( improved )
+        p.raceBestDirty = true;
+}
+
 void WE_Stats_OnScoreEvent( Client @client, const String &score_event, const String &args )
 {
     if ( !WE_Stats_FeatureEnabled() )

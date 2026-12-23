@@ -32,7 +32,6 @@ WE_StatsRow@ WE_Stats_RowFromSummary( WE_StatsSummary @s, uint now )
     row.rd = WE_Stats_DecayedRd( s.rd, s.updated, now );
     row.rated = s.rated;
     row.live = false;
-    row.hasSummary = true;
     for ( int i = 0; i < WE_STATS_COUNT; i++ )
         row.counters[i] = s.counters[i];
     return row;
@@ -200,6 +199,22 @@ void WE_Stats_AddSessionHistory( WE_StatsSession @session )
     }
 }
 
+void WE_Stats_SaveRaceBests( WE_StatsSession @session )
+{
+    if ( @session == null )
+        return;
+    for ( uint i = 0; i < session.participants.length(); i++ )
+    {
+        WE_StatsParticipant@ p = session.participants[i];
+        if ( @p == null || !p.raceBestDirty )
+            continue;
+        WE_StatsRaceBest@ best = WE_Stats_FindRaceBest( p.steamid, session.map );
+        if ( @best != null )
+            WE_Stats_SaveRaceBest( best );
+        p.raceBestDirty = false;
+    }
+}
+
 void WE_Stats_FlushSessionPlayers( WE_StatsSession @session )
 {
     if ( @session == null )
@@ -244,6 +259,7 @@ void WE_Stats_CommitSession( WE_StatsSession @session )
     if ( session.period == WE_Stats_CurrentPeriod() )
         WE_Stats_FoldScope( session, WE_STATS_SCOPE_MONTH );
     WE_Stats_AddSessionHistory( session );
+    WE_Stats_SaveRaceBests( session );
     WE_Stats_FlushSessionPlayers( session );
 }
 

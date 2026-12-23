@@ -4,6 +4,7 @@
 // All mutations go through the shared storage queue so unrelated keys survive.
 
 array<WE_StatsSummary@> weStatsSummaries;
+array<WE_StatsRaceBest@> weStatsRaceBests;
 String[] weStatsIndexIds;
 bool weStatsIndexLoaded = false;
 int weStatsMaintenanceCursor = 0;
@@ -270,7 +271,12 @@ void WE_Stats_PruneHistory( const String &in steamid, uint now )
             continue;
         WE_StatsHistory@ h = WE_Stats_DecodeHistory( v );
         if ( @h == null )
+        {
+            // No migration path yet: legacy/unreadable detail entries are
+            // simply removed by the bounded cleanup pass.
+            WE_StoreDelete( path, WE_Stats_PlayerLock( steamid ), k );
             continue;
+        }
         keys.insertLast( k );
         stamps.insertLast( h.endUnix );
     }
@@ -301,6 +307,89 @@ void WE_Stats_PruneHistory( const String &in steamid, uint now )
         if ( remove )
             WE_StoreDelete( path, WE_Stats_PlayerLock( steamid ), keys[i] );
     }
+}
+
+String WE_Stats_RaceBestKey( const String &in map )
+{
+    return "t_" + WE_SanitizeKey( map.tolower() );
+}
+
+String WE_Stats_EncodeRaceBest( WE_StatsRaceBest @r )
+{
+    if ( @r == null )
+        return "";
+    String[] fields( 5 );
+    fields[0] = "" + WE_STATS_VERSION;
+    fields[1] = r.map;
+    fields[2] = "" + r.timeMs;
+    fields[3] = "" + r.updated;
+    fields[4] = r.name;
+    return WE_Record_Join( fields );
+}
+
+WE_StatsRaceBest@ WE_Stats_DecodeRaceBest( const String &in steamid, const String &in encoded )
+{
+    if ( encoded.len() == 0 || !WE_ValidSteamId( steamid ) )
+        return null;
+    String[] fields;
+    WE_Record_Split( encoded, fields );
+    if ( fields.length() < 5 || fields[0] != "" + WE_STATS_VERSION )
+        return null;
+    if ( !fields[2].isNumerical() || !fields[3].isNumerical() )
+        return null;
+    WE_StatsRaceBest@ r = WE_StatsRaceBest();
+    r.steamid = steamid;
+    r.map = fields[1];
+    r.timeMs = fields[2].toInt();
+    r.updated = uint( fields[3].toInt() );
+    r.name = WE_SanitizeField( WE_StripColors( fields[4] ) );
+    if ( r.map.len() == 0 || r.timeMs <= 0 )
+        return null;
+    return r;
+}
+
+WE_StatsRaceBest@ WE_Stats_FindRaceBest( const String &in steamid, const String &in map )
+{
+    for ( uint i = 0; i < weStatsRaceBests.length(); i++ )
+    {
+        WE_StatsRaceBest@ r = weStatsRaceBests[i];
+        if ( @r != null && r.steamid == steamid && r.map == map )
+            return r;
+    }
+    return null;
+}
+
+void WE_Stats_UpdateRaceBest( const String &in steamid, const String &in name,
+    const String &in map, int timeMs, uint now, bool &out improved )
+{
+    improved = false;
+    if ( timeMs <= 0 || map.len() == 0 )
+        return;
+    WE_StatsRaceBest@ r = WE_Stats_FindRaceBest( steamid, map );
+    if ( @r != null && timeMs >= r.timeMs )
+        return;
+    if ( @r == null )
+    {
+        @r = WE_StatsRaceBest();
+        r.steamid = steamid;
+        r.map = map;
+        weStatsRaceBests.insertLast( @r );
+    }
+    r.name = WE_SanitizeField( WE_StripColors( name ) );
+    r.timeMs = timeMs;
+    r.updated = now;
+    improved = true;
+}
+
+void WE_Stats_SaveRaceBest( WE_StatsRaceBest @r )
+{
+    if ( @r == null )
+        return;
+    String path = WE_Stats_PlayerPath( r.steamid );
+    if ( path.len() == 0 )
+        return;
+    WE_StoreSet( path, WE_Stats_PlayerLock( r.steamid ), WE_Stats_RaceBestKey( r.map ),
+        WE_Stats_EncodeRaceBest( r ) );
 }
 
 void WE_Stats_LoadHistory( const String &in steamid, array<WE_StatsHistory@> @outHistory )
@@ -347,6 +436,7 @@ void WE_Stats_LoadHistory( const String &in steamid, array<WE_StatsHistory@> @ou
 void WE_Stats_LoadAll()
 {
     weStatsSummaries.resize( 0 );
+    weStatsRaceBests.resize( 0 );
     weStatsIndexIds.resize( 0 );
     weStatsIndexLoaded = true;
     weStatsMaintenanceCursor = 0;
@@ -388,7 +478,16 @@ void WE_Stats_LoadAll()
         {
             String k;
             String v;
-            if ( !WE_SplitKeyValue( line, k, v ) || k.len() < 3 || k.substr( 0, 2 ) != "b_" )
+            if ( !WE_SplitKeyValue( line, k, v ) )
+                continue;
+            if ( k.len() > 2 && k.substr( 0, 2 ) == "t_" )
+            {
+                WE_StatsRaceBest@ r = WE_Stats_DecodeRaceBest( weStatsIndexIds[p], v );
+                if ( @r != null && @WE_Stats_FindRaceBest( r.steamid, r.map ) == null )
+                    weStatsRaceBests.insertLast( @r );
+                continue;
+            }
+            if ( k.len() < 3 || k.substr( 0, 2 ) != "b_" )
                 continue;
             WE_StatsSummary@ s = WE_Stats_DecodeSummary( v );
             if ( @s == null )

@@ -23,23 +23,28 @@ The pk3 adds `we_dm`, `we_duel`, `we_ffa`, `we_tdm`, `we_ca`, `we_bomb`, `we_ctf
 | `we_stats` | Live all-player leaderboard and server totals (`we_statistics` is an alias) |
 | `we_stats me` | Show your overall and current-month statistics |
 | `we_stats <#rank|name|steamid>` | Show another player's statistics |
+| `we_stats race [map] [page <n>]` | Show fastest race times for a map (default: current map) |
 | `we_report <userid> <reason>` | Report a player (`report` is an alias) |
 
 Reports require a reason of at least three characters and have a 60-second cooldown.
 
 Statistics are recorded per player and gametype, with overall totals and a
 current UTC-month bucket. Counters, server totals, and the leaderboard include
-an eligible live session as it is played; its provisional result and rating become final at map end. Rankings are
-per mode and use a conservative Elo-style rating with uncertainty, so one win
-or inactivity does not buy a top rank.
+an eligible live session as it is played; its provisional result and rating
+become final at map end. Mode-specific counters cover round wins (duel, CA,
+bomb), bomb pickups/plants/defuses, flag captures/steals/recoveries/carrier
+kills, and race finishes with per-map personal and server fastest times.
+Rankings are per mode and use a conservative Elo-style rating with uncertainty,
+so one win or inactivity does not buy a top rank.
 
 `we_stats` defaults to the current mode and current month. Add
 `mode <gametype>`, `scope overall|current`, or `page <n>`. Paginated lists
 share `we_pagination_page_size`. A plain number such as `we_stats 3` targets the
 player currently at rank #3 in that selection; `me`, names, and SteamIDs are
-also accepted. Bots never receive statistics. Sessions need
-`we_stats_min_players` distinct humans (default 2). Bot kills, deaths, and
-damage are excluded unless `we_stats_include_bots` is enabled; engine rollups
+also accepted. `we_stats race` uses the current map unless a map name is given;
+race fastest times persist independently of session-history retention. Bots
+never receive statistics. Sessions need `we_stats_min_players` distinct humans
+(default 2). Bot kills, deaths, and damage are excluded unless `we_stats_include_bots` is enabled; engine rollups
 such as score, awards, and accuracy still describe the raw match. Session
 history is pruned after `we_stats_retention_days` without removing overall or
 monthly summaries.

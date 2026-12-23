@@ -2,7 +2,7 @@
 // summaries plus the active session; pages are snapshots per invocation.
 
 const String WE_STATS_USAGE =
-    "usage: we_stats [me|#rank|name|steamid] [mode <mode>] [scope overall|current] [page <n>]\n";
+    "usage: we_stats [me|#rank|name|steamid] [mode <mode>] [scope overall|current] [page <n>] | we_stats race [map] [page <n>]\n";
 
 String WE_Stats_FmtKD( int kills, int deaths )
 {
@@ -256,6 +256,61 @@ void WE_Stats_ShowCard( Client @client, const String &in mode, const String &in 
     reply.TableAddRow(); reply.TableSet( 0, "Awards" );
         reply.TableSet( 1, "" + c[WE_STATS_AWARDS] );
 
+    bool hasModeStats = c[WE_STATS_ROUND_WINS] > 0 || c[WE_STATS_BOMB_PICKUPS] > 0
+        || c[WE_STATS_BOMB_PLANTS] > 0 || c[WE_STATS_BOMB_DEFUSES] > 0
+        || c[WE_STATS_FLAG_CAPTURES] > 0 || c[WE_STATS_FLAG_STEALS] > 0
+        || c[WE_STATS_FLAG_RECOVERIES] > 0 || c[WE_STATS_FLAG_CARRIER_KILLS] > 0
+        || c[WE_STATS_RACE_FINISHES] > 0;
+    if ( hasModeStats )
+    {
+        reply.TableHeader2( "Mode stat", "Total" );
+        if ( c[WE_STATS_ROUND_WINS] > 0 )
+        {
+            reply.TableAddRow(); reply.TableSet( 0, "Round wins" );
+            reply.TableSet( 1, "" + c[WE_STATS_ROUND_WINS] );
+        }
+        if ( c[WE_STATS_BOMB_PICKUPS] > 0 )
+        {
+            reply.TableAddRow(); reply.TableSet( 0, "Bomb pickups" );
+            reply.TableSet( 1, "" + c[WE_STATS_BOMB_PICKUPS] );
+        }
+        if ( c[WE_STATS_BOMB_PLANTS] > 0 )
+        {
+            reply.TableAddRow(); reply.TableSet( 0, "Bomb plants" );
+            reply.TableSet( 1, "" + c[WE_STATS_BOMB_PLANTS] );
+        }
+        if ( c[WE_STATS_BOMB_DEFUSES] > 0 )
+        {
+            reply.TableAddRow(); reply.TableSet( 0, "Bomb defuses" );
+            reply.TableSet( 1, "" + c[WE_STATS_BOMB_DEFUSES] );
+        }
+        if ( c[WE_STATS_FLAG_CAPTURES] > 0 )
+        {
+            reply.TableAddRow(); reply.TableSet( 0, "Flag captures" );
+            reply.TableSet( 1, "" + c[WE_STATS_FLAG_CAPTURES] );
+        }
+        if ( c[WE_STATS_FLAG_STEALS] > 0 )
+        {
+            reply.TableAddRow(); reply.TableSet( 0, "Flag steals" );
+            reply.TableSet( 1, "" + c[WE_STATS_FLAG_STEALS] );
+        }
+        if ( c[WE_STATS_FLAG_RECOVERIES] > 0 )
+        {
+            reply.TableAddRow(); reply.TableSet( 0, "Flag recoveries" );
+            reply.TableSet( 1, "" + c[WE_STATS_FLAG_RECOVERIES] );
+        }
+        if ( c[WE_STATS_FLAG_CARRIER_KILLS] > 0 )
+        {
+            reply.TableAddRow(); reply.TableSet( 0, "Flag carrier kills" );
+            reply.TableSet( 1, "" + c[WE_STATS_FLAG_CARRIER_KILLS] );
+        }
+        if ( c[WE_STATS_RACE_FINISHES] > 0 )
+        {
+            reply.TableAddRow(); reply.TableSet( 0, "Race finishes" );
+            reply.TableSet( 1, "" + c[WE_STATS_RACE_FINISHES] );
+        }
+    }
+
     int weaponRows = 0;
     for ( int ammo = 1; ammo < AMMO_TOTAL; ammo++ )
     {
@@ -291,6 +346,45 @@ void WE_Stats_ShowCard( Client @client, const String &in mode, const String &in 
             reply.TableSet( 2, "" + c[hitsIdx] );
             reply.TableSet( 3, WE_Stats_FmtPercent( c[hitsIdx], c[shotsIdx] ) );
             reply.TableSet( 4, "" + c[dmgIdx] );
+        }
+    }
+
+    array<WE_StatsRaceBest@> playerBests;
+    for ( uint i = 0; i < weStatsRaceBests.length(); i++ )
+    {
+        WE_StatsRaceBest@ best = weStatsRaceBests[i];
+        if ( @best != null && best.steamid == steamid )
+            playerBests.insertLast( @best );
+    }
+    if ( playerBests.length() > 0 )
+    {
+        // Alphabetical by map for a stable personal card.
+        for ( uint i = 1; i < playerBests.length(); i++ )
+        {
+            WE_StatsRaceBest@ current = playerBests[i];
+            int j = int( i ) - 1;
+            while ( j >= 0 && current.map < playerBests[j].map )
+            {
+                WE_StatsRaceBest@ previous = playerBests[j];
+                @playerBests[j + 1] = previous;
+                j--;
+            }
+            @playerBests[j + 1] = current;
+        }
+        reply.TableBegin( 3 );
+        reply.TableAddRow();
+        reply.TableSet( 0, "Race map" );
+        reply.TableSet( 1, "Personal best" );
+        reply.TableSet( 2, "Set" );
+        int shownBests = 0;
+        for ( uint i = 0; i < playerBests.length() && shownBests < 20; i++ )
+        {
+            WE_StatsRaceBest@ best = playerBests[i];
+            reply.TableAddRow();
+            reply.TableSet( 0, best.map );
+            reply.TableSet( 1, WE_Stats_FmtRaceTime( best.timeMs ) );
+            reply.TableSet( 2, WE_FormatUnixDate( best.updated ) );
+            shownBests++;
         }
     }
 
@@ -331,6 +425,132 @@ void WE_Stats_ShowCard( Client @client, const String &in mode, const String &in 
     reply.Send( client );
 }
 
+bool WE_Stats_RaceRecordBetter( WE_StatsRaceBest @a, WE_StatsRaceBest @b )
+{
+    if ( a.timeMs != b.timeMs )
+        return a.timeMs < b.timeMs;
+    if ( a.updated != b.updated )
+        return a.updated < b.updated;
+    return a.steamid < b.steamid;
+}
+
+bool WE_Stats_RaceRecordLive( WE_StatsRaceBest @record )
+{
+    if ( @record == null || @weStatsSession == null || !weStatsSession.active
+         || !weStatsSession.eligible || weStatsSession.map != record.map )
+        return false;
+    WE_StatsParticipant@ p = WE_Stats_FindParticipant( weStatsSession, record.steamid );
+    return @p != null && p.raceBestMs == record.timeMs && p.raceBestDirty;
+}
+
+void WE_Stats_ShowRaceBoard( Client @client, const String &in map, int page )
+{
+    array<WE_StatsRaceBest@> rows;
+    for ( uint i = 0; i < weStatsRaceBests.length(); i++ )
+    {
+        WE_StatsRaceBest@ record = weStatsRaceBests[i];
+        if ( @record != null && WE_EqualsIgnoreCase( record.map, map ) )
+            rows.insertLast( @record );
+    }
+    for ( uint i = 1; i < rows.length(); i++ )
+    {
+        WE_StatsRaceBest@ current = rows[i];
+        int j = int( i ) - 1;
+        while ( j >= 0 && WE_Stats_RaceRecordBetter( current, rows[j] ) )
+        {
+            WE_StatsRaceBest@ previous = rows[j];
+            @rows[j + 1] = previous;
+            j--;
+        }
+        @rows[j + 1] = current;
+    }
+
+    WE_Reply reply;
+    reply.AddTitle( "Race fastest times - " + map + " (live)" );
+    if ( rows.length() == 0 )
+    {
+        reply.AddLine( "No race times recorded for this map yet." );
+        reply.Send( client );
+        return;
+    }
+
+    int totalPages = WE_PaginationPageCount( int( rows.length() ) );
+    int start = 0;
+    int end = 0;
+    if ( !WE_PaginationRange( int( rows.length() ), page, start, end ) )
+    {
+        reply.AddLine( "No players on page " + page + " (pages: " + totalPages + ")." );
+        reply.Send( client );
+        return;
+    }
+
+    reply.TableBegin( 5 );
+    reply.TableAddRow();
+    reply.TableSet( 0, "#" );
+    reply.TableSet( 1, "Player" );
+    reply.TableSet( 2, "Best time" );
+    reply.TableSet( 3, "Set" );
+    reply.TableSet( 4, "Status" );
+    for ( int i = start; i < end; i++ )
+    {
+        WE_StatsRaceBest@ record = rows[i];
+        String name = WE_StripColors( record.name );
+        if ( name.len() == 0 )
+            name = "(unknown)";
+        reply.TableAddRow();
+        reply.TableSet( 0, "" + ( i + 1 ) );
+        reply.TableSet( 1, name );
+        reply.TableSet( 2, WE_Stats_FmtRaceTime( record.timeMs ) );
+        reply.TableSet( 3, WE_FormatUnixDate( record.updated ) );
+        reply.TableSet( 4, WE_Stats_RaceRecordLive( record ) ? "LIVE" : "" );
+    }
+    String footer = "Page " + page + "/" + totalPages + " - " + rows.length() + " players.";
+    if ( end < int( rows.length() ) )
+        footer += " Next: we_stats race " + map + " page " + ( page + 1 );
+    reply.AddLine( footer );
+    reply.Send( client );
+}
+
+bool WE_Cmd_StatsRace( Client @client, const String &argsString )
+{
+    String map = WE_Stats_MapName();
+    int page = 1;
+    bool mapSet = false;
+    for ( int i = 1; i < 10; i++ )
+    {
+        String token = argsString.getToken( i );
+        if ( token.len() == 0 )
+            break;
+        String lower = token.tolower();
+        if ( lower == "page" )
+        {
+            i++;
+            String value = argsString.getToken( i );
+            if ( value.len() == 0 || value.len() > 6 || !value.isNumerical() )
+            {
+                WE_Print( client, WE_STATS_USAGE );
+                return true;
+            }
+            page = value.toInt();
+            if ( page < 1 )
+            {
+                WE_Print( client, WE_STATS_USAGE );
+                return true;
+            }
+            continue;
+        }
+        if ( mapSet )
+        {
+            WE_Print( client, WE_STATS_USAGE );
+            return true;
+        }
+        map = WE_SanitizeField( WE_StripColors( token ) );
+        mapSet = true;
+    }
+    WE_Stats_ShowRaceBoard( client, map, page );
+    return true;
+}
+
 bool WE_Cmd_Stats( Client @client, const String &argsString, int argc )
 {
     if ( we_feature_stats.integer != 1 )
@@ -338,6 +558,8 @@ bool WE_Cmd_Stats( Client @client, const String &argsString, int argc )
         WE_Print( client, S_COLOR_YELLOW + "Statistics feature disabled (we_feature_stats 0).\n" );
         return true;
     }
+    if ( WE_EqualsIgnoreCase( argsString.getToken( 0 ), "race" ) )
+        return WE_Cmd_StatsRace( client, argsString );
 
     String mode = WE_Stats_DefaultMode();
     String scope = WE_STATS_SCOPE_MONTH;
@@ -533,7 +755,7 @@ bool WE_Cmd_Stats( Client @client, const String &argsString, int argc )
 void WE_Stats_RegisterCmds()
 {
     WE_Cmds_AddEx( "we_stats",
-        "[me|#rank|name|steamid] [mode <mode>] [scope overall|current] [page <n>]",
-        "Show global and player statistics", false, @WE_Cmd_Stats, "we_statistics" );
+        "[me|#rank|name|steamid|race] [mode <mode>] [scope overall|current] [page <n>]",
+        "Show global, player, and race statistics", false, @WE_Cmd_Stats, "we_statistics" );
     WE_Cmds_AddAlias( "we_statistics", @WE_Cmd_Stats );
 }

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .adapters import apply_stats_adapters
 from .constants import ENGINE_HOOKS, WE_GT_DIR, we_include
 from .merge import merge_custom_only, merge_sources, read_version
 from .rename import inject_as_files
@@ -41,6 +42,7 @@ def run(
         custom_root=custom_root if include_custom else None,
     )
     per_gt = inject_as_files(progs)
+    apply_stats_adapters(progs)
     copy_we_sources(root, progs, version)
     stub_includes = write_stubs(progs, per_gt)
 
