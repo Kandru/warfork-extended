@@ -2,7 +2,7 @@
 // formatting helpers. Counter values are primitives so summaries remain
 // additive; ratios are never persisted.
 
-const int WE_STATS_VERSION = 3;
+const int WE_STATS_VERSION = 4;
 
 // Per-player, additive counters (seconds keep totals well inside int range).
 const int WE_STATS_SESSIONS = 0;
@@ -64,7 +64,7 @@ const int WE_STATS_RD_MIN = 60;
 const int WE_STATS_MAX_HISTORY = 64;
 
 const String WE_STATS_SCOPE_ALL = "all";
-const String WE_STATS_SCOPE_MONTH = "month";
+const String WE_STATS_SCOPE_PERIOD = "period";
 const String WE_STATS_PREFIX = "warfork-extended/stats/";
 const String WE_STATS_INDEX_PATH = "warfork-extended/stats/index.txt";
 const String WE_STATS_INDEX_LOCK = "stats_index";
@@ -306,58 +306,44 @@ String WE_Stats_MapName()
     return name;
 }
 
+int WE_Stats_RetentionDays()
+{
+    int days = we_stats_retention_days.integer;
+    // Zero/negative keeps detail indefinitely; the period rollup still needs
+    // a bounded window, so it falls back to the default retention length.
+    if ( days <= 0 )
+        return 30;
+    if ( days > 36500 )
+        return 36500;
+    return days;
+}
+
+uint WE_Stats_PeriodStartDay()
+{
+    uint dayIndex = WE_UnixSeconds() / 86400;
+    uint days = uint( WE_Stats_RetentionDays() );
+    return ( dayIndex / days ) * days;
+}
+
 String WE_Stats_CurrentPeriod()
 {
-    int year;
-    int month;
-    int day;
-    WE_UnixDateParts( WE_UnixSeconds(), year, month, day );
-    return "" + year + "-" + WE_Pad2( month );
+    return "p" + WE_Stats_PeriodStartDay();
+}
+
+String WE_Stats_PeriodLabel()
+{
+    uint days = uint( WE_Stats_RetentionDays() );
+    uint startDay = WE_Stats_PeriodStartDay();
+    uint endDay = startDay + days - 1;
+    return WE_FormatUnixDate( startDay * 86400 ) + " to "
+        + WE_FormatUnixDate( endDay * 86400 ) + " (" + days + "d)";
 }
 
 String WE_Stats_ScopeLabel( const String &in scope )
 {
     if ( scope == WE_STATS_SCOPE_ALL )
         return "Overall";
-    return "Month " + WE_Stats_CurrentPeriod();
-}
-
-
-int WE_Stats_ModeCounter( const String &in event )
-{
-    if ( event == "round_win" )
-        return WE_STATS_ROUND_WINS;
-    if ( event == "bomb_pickup" )
-        return WE_STATS_BOMB_PICKUPS;
-    if ( event == "bomb_plant" )
-        return WE_STATS_BOMB_PLANTS;
-    if ( event == "bomb_defuse" )
-        return WE_STATS_BOMB_DEFUSES;
-    if ( event == "flag_capture" )
-        return WE_STATS_FLAG_CAPTURES;
-    if ( event == "flag_steal" )
-        return WE_STATS_FLAG_STEALS;
-    if ( event == "flag_recovery" )
-        return WE_STATS_FLAG_RECOVERIES;
-    if ( event == "flag_carrier_kill" )
-        return WE_STATS_FLAG_CARRIER_KILLS;
-    return -1;
-}
-
-String WE_Stats_FmtRaceTime( int timeMs )
-{
-    if ( timeMs < 0 )
-        timeMs = 0;
-    int minutes = timeMs / 60000;
-    int seconds = ( timeMs % 60000 ) / 1000;
-    int millis = timeMs % 1000;
-    String ms = "" + millis;
-    if ( millis < 100 )
-        ms = "0" + ms;
-    if ( millis < 10 )
-        ms = "00" + ms;
-    String mins = minutes < 10 ? "0" + minutes : "" + minutes;
-    return mins + ":" + WE_Pad2( seconds ) + "." + ms;
+    return "Period " + WE_Stats_PeriodLabel();
 }
 
 String WE_Stats_AmmoLabel( int ammo )

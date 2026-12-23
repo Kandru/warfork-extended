@@ -124,7 +124,7 @@ class TestStatsInvariants(unittest.TestCase):
         self.assertIn("WE_Stats_AddParticipantToRow( row, p );", agg)
         commit = agg[agg.index("void WE_Stats_CommitSession") :]
         self.assertIn("WE_Stats_FoldScope( session, WE_STATS_SCOPE_ALL )", commit)
-        self.assertIn("WE_Stats_FoldScope( session, WE_STATS_SCOPE_MONTH )", commit)
+        self.assertIn("WE_Stats_FoldScope( session, WE_STATS_SCOPE_PERIOD )", commit)
 
     def test_history_expiry_never_removes_summaries(self):
         store = (STATS / "store.as").read_text(encoding="utf-8")
@@ -154,14 +154,17 @@ class TestStatsInvariants(unittest.TestCase):
         self.assertIn("WE_STATS_KILLS", contribution)
         self.assertNotIn("WE_STATS_SCORE", contribution)
 
-    def test_month_rollover_resets_in_place(self):
+    def test_period_rollover_resets_in_place(self):
         store = (STATS / "store.as").read_text(encoding="utf-8")
         ensure = store[store.index("WE_Stats_EnsureSummary") : store.index("String WE_Stats_EncodeSummary")]
         self.assertIn("s.period != period", ensure)
         self.assertIn("WE_STATS_RATING_START", ensure)
         agg = (STATS / "aggregate.as").read_text(encoding="utf-8")
         self.assertIn("session.period == WE_Stats_CurrentPeriod()", agg)
-        self.assertNotIn("m-", agg)
+        catalog = (STATS / "catalog.as").read_text(encoding="utf-8")
+        self.assertIn("WE_Stats_RetentionDays()", catalog)
+        self.assertIn("dayIndex / days", catalog)
+        self.assertNotIn("WE_Stats_CurrentScope", catalog)
 
     def test_mode_counters_and_race_records_are_wired(self):
         catalog = (STATS / "catalog.as").read_text(encoding="utf-8")

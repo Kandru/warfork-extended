@@ -59,7 +59,7 @@ String WE_Stats_PageSuffix( const String &in mode, const String &in scope )
     String suffix = "";
     if ( mode != WE_Stats_DefaultMode() )
         suffix += " mode " + mode;
-    if ( scope != WE_STATS_SCOPE_MONTH )
+    if ( scope != WE_STATS_SCOPE_PERIOD )
         suffix += " scope " + scope;
     return suffix;
 }
@@ -165,16 +165,16 @@ void WE_Stats_ShowCard( Client @client, const String &in mode, const String &in 
     WE_Stats_SortRows( overallRows );
     WE_StatsRow@ overallRow = WE_Stats_FindRowIn( overallRows, steamid );
 
-    array<WE_StatsRow@> monthRows;
-    WE_Stats_BuildRows( mode, WE_STATS_SCOPE_MONTH, monthRows, true );
-    WE_Stats_SortRows( monthRows );
-    WE_StatsRow@ monthRow = WE_Stats_FindRowIn( monthRows, steamid );
+    array<WE_StatsRow@> periodRows;
+    WE_Stats_BuildRows( mode, WE_STATS_SCOPE_PERIOD, periodRows, true );
+    WE_Stats_SortRows( periodRows );
+    WE_StatsRow@ periodRow = WE_Stats_FindRowIn( periodRows, steamid );
 
     WE_StatsRow@ selected = null;
     if ( scope == WE_STATS_SCOPE_ALL )
         @selected = overallRow;
     else
-        @selected = monthRow;
+        @selected = periodRow;
     if ( @selected == null )
     {
         WE_Print( client, S_COLOR_YELLOW + "No statistics for that player in this scope.\n" );
@@ -182,7 +182,7 @@ void WE_Stats_ShowCard( Client @client, const String &in mode, const String &in 
     }
     int selectedRank = scope == WE_STATS_SCOPE_ALL
         ? WE_Stats_RankOf( overallRows, steamid )
-        : WE_Stats_RankOf( monthRows, steamid );
+        : WE_Stats_RankOf( periodRows, steamid );
 
     WE_Reply reply;
     String displayName = WE_StripColors( selected.name );
@@ -193,10 +193,10 @@ void WE_Stats_ShowCard( Client @client, const String &in mode, const String &in 
         + " - rank #" + selectedRank );
     reply.AddLine( WE_Stats_OverviewLine( "Overall", overallRow,
         WE_Stats_RankOf( overallRows, steamid ) ) );
-    reply.AddLine( WE_Stats_OverviewLine( WE_Stats_ScopeLabel( WE_STATS_SCOPE_MONTH ),
-        monthRow, WE_Stats_RankOf( monthRows, steamid ) ) );
+    reply.AddLine( WE_Stats_OverviewLine( WE_Stats_ScopeLabel( WE_STATS_SCOPE_PERIOD ),
+        periodRow, WE_Stats_RankOf( periodRows, steamid ) ) );
     if ( selected.live || ( @overallRow != null && overallRow.live )
-         || ( @monthRow != null && monthRow.live ) )
+         || ( @periodRow != null && periodRow.live ) )
         reply.AddLine( "Includes a live, unfinished session (provisional result/rating)." );
 
     int[] c( WE_STATS_COUNT );
@@ -398,7 +398,7 @@ void WE_Stats_ShowCard( Client @client, const String &in mode, const String &in 
         WE_StatsHistory@ h = history[i];
         if ( @h == null || h.mode != mode )
             continue;
-        if ( scope == WE_STATS_SCOPE_MONTH && h.period != WE_Stats_CurrentPeriod() )
+        if ( scope == WE_STATS_SCOPE_PERIOD && h.period != WE_Stats_CurrentPeriod() )
             continue;
         if ( !historyTable )
         {
@@ -562,7 +562,7 @@ bool WE_Cmd_Stats( Client @client, const String &argsString, int argc )
         return WE_Cmd_StatsRace( client, argsString );
 
     String mode = WE_Stats_DefaultMode();
-    String scope = WE_STATS_SCOPE_MONTH;
+    String scope = WE_STATS_SCOPE_PERIOD;
     int page = 1;
     bool pageSet = false;
     bool targetSet = false;
@@ -592,8 +592,8 @@ bool WE_Cmd_Stats( Client @client, const String &argsString, int argc )
             String value = argsString.getToken( i ).tolower();
             if ( value == "overall" || value == "all" )
                 scope = WE_STATS_SCOPE_ALL;
-            else if ( value == "current" || value == "month" )
-                scope = WE_STATS_SCOPE_MONTH;
+            else if ( value == "current" || value == "period" )
+                scope = WE_STATS_SCOPE_PERIOD;
             else
             {
                 WE_Print( client, WE_STATS_USAGE );

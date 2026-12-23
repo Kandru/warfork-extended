@@ -68,7 +68,7 @@ void WE_Stats_BuildRows( const String &in mode, const String &in scope,
         WE_StatsSummary@ s = weStatsSummaries[i];
         if ( @s == null || s.mode != mode || s.scope != scope )
             continue;
-        if ( scope == WE_STATS_SCOPE_MONTH && s.period != currentPeriod )
+        if ( scope == WE_STATS_SCOPE_PERIOD && s.period != currentPeriod )
             continue;
         WE_StatsRow@ row = WE_Stats_RowFromSummary( s, now );
         if ( @row != null )
@@ -80,7 +80,7 @@ void WE_Stats_BuildRows( const String &in mode, const String &in scope,
          && weStatsSession.eligible && weStatsSession.mode == mode )
     {
         if ( scope == WE_STATS_SCOPE_ALL
-             || ( scope == WE_STATS_SCOPE_MONTH
+             || ( scope == WE_STATS_SCOPE_PERIOD
                   && weStatsSession.period == currentPeriod ) )
             sessionVisible = true;
     }
@@ -129,7 +129,7 @@ void WE_Stats_FoldScope( WE_StatsSession @session, const String &in scope )
 {
     if ( @session == null || !session.eligible )
         return;
-    String period = scope == WE_STATS_SCOPE_MONTH ? session.period : "";
+    String period = scope == WE_STATS_SCOPE_PERIOD ? session.period : "";
     uint now = WE_UnixSeconds();
     array<WE_StatsRow@> rows;
     for ( uint i = 0; i < session.participants.length(); i++ )
@@ -253,7 +253,7 @@ void WE_Stats_CommitSession( WE_StatsSession @session )
     WE_Stats_ComputeOutcomes( session, false );
     WE_Stats_FoldScope( session, WE_STATS_SCOPE_ALL );
     if ( session.period == WE_Stats_CurrentPeriod() )
-        WE_Stats_FoldScope( session, WE_STATS_SCOPE_MONTH );
+        WE_Stats_FoldScope( session, WE_STATS_SCOPE_PERIOD );
     WE_Stats_AddSessionHistory( session );
     WE_Stats_SaveRaceBests( session );
     WE_Stats_FlushSessionPlayers( session );

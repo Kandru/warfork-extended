@@ -27,15 +27,16 @@ set we_awards_center_message "1"
 set we_awards_chat_message "1"
 
 // Player and global statistics (live leaderboard, per-mode ratings, overall +
-// current-month totals). Bots never own statistics. With include_bots 0,
+// current retention-period totals). Bots never own statistics. With include_bots 0,
 // kills/deaths/damage involving bots are ignored (engine rollups such as score,
 // awards, and accuracy still describe the raw match). The player minimum counts
 // distinct humans only.
 set we_feature_stats "1"
 set we_stats_min_players "2"
 set we_stats_include_bots "0"
-// Session detail/history retention in days; 0 keeps history (still bounded).
-// Overall and current-month summaries are never deleted by this setting.
+// Session detail/history retention in days and the current leaderboard period
+// (UTC windows of N days). 0 keeps history (still bounded) and uses 30-day
+// periods. Overall and current-period summaries are never deleted.
 set we_stats_retention_days "30"
 
 set we_feature_report "1"

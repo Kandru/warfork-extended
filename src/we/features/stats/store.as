@@ -72,9 +72,9 @@ WE_StatsSummary@ WE_Stats_EnsureSummary( const String &in steamid, const String 
     WE_StatsSummary@ s = WE_Stats_FindSummary( steamid, mode, scope );
     if ( @s != null )
     {
-        // The month scope is fixed (at most two summaries per mode); rollover
+        // The period scope is fixed (at most two summaries per mode); rollover
         // resets it in place instead of accumulating historical keys.
-        if ( scope == WE_STATS_SCOPE_MONTH && s.period != period )
+        if ( scope == WE_STATS_SCOPE_PERIOD && s.period != period )
         {
             s.period = period;
             s.updated = now;
@@ -92,7 +92,7 @@ WE_StatsSummary@ WE_Stats_EnsureSummary( const String &in steamid, const String 
     s.name = WE_SanitizeField( WE_StripColors( name ) );
     s.mode = mode;
     s.scope = scope;
-    s.period = scope == WE_STATS_SCOPE_MONTH ? period : "";
+    s.period = scope == WE_STATS_SCOPE_PERIOD ? period : "";
     s.updated = now;
     s.rating = WE_STATS_RATING_START;
     s.rd = WE_STATS_RD_START;
@@ -137,7 +137,7 @@ WE_StatsSummary@ WE_Stats_DecodeSummary( const String &in encoded )
     String scope = fields[2];
     if ( mode.len() == 0 )
         return null;
-    if ( scope != WE_STATS_SCOPE_ALL && scope != WE_STATS_SCOPE_MONTH )
+    if ( scope != WE_STATS_SCOPE_ALL && scope != WE_STATS_SCOPE_PERIOD )
         return null;
     if ( !fields[10].isNumerical() )
         return null;
@@ -492,7 +492,7 @@ void WE_Stats_LoadAll()
             WE_StatsSummary@ s = WE_Stats_DecodeSummary( v );
             if ( @s == null )
                 continue;
-            if ( s.scope == WE_STATS_SCOPE_MONTH && s.period != WE_Stats_CurrentPeriod() )
+            if ( s.scope == WE_STATS_SCOPE_PERIOD && s.period != WE_Stats_CurrentPeriod() )
                 continue;
             if ( @WE_Stats_FindSummary( s.steamid, s.mode, s.scope ) != null )
                 continue;
