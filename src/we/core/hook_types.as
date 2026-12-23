@@ -7,6 +7,8 @@ const int WE_MAX_CMDS = 32;
 
 // Lifecycle / engine hook signatures
 funcdef int WE_HookThinkBeforeFn();
+funcdef bool WE_HookCommandBeforeFn( Client @client, const String &cmdString, const String &argsString, int argc );
+funcdef int WE_HookMatchStateFinishedBeforeFn( int incomingMatchState );
 funcdef void WE_HookThinkAfterFn();
 funcdef int WE_HookScoreEventBeforeFn( Client @client, const String &score_event, const String &args );
 funcdef void WE_HookScoreEventAfterFn( Client @client, const String &score_event, const String &args );

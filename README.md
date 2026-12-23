@@ -27,6 +27,7 @@ disabled independently, and disabling a feature does not delete its stored data.
 | Respawn | Operators can force-respawn a player. | `we_feature_respawn` (`1`) |
 | Team changes | Operators can move a player to any joinable team. | `we_feature_changeteam` (`1`) |
 | Start-map selection | Picks a random installed map once per server process from `we_startmap_list`, falling back to `g_maplist`. | `we_feature_startmap` (`1`) |
+| End-of-match map vote | Holds postmatch, offers a graphical `mecu` ballot with live totals and vote changes, blocks native map callvotes while active, and loads the winning map. | `we_feature_mapvote` (`0`), `we_mapvote_list` |
 | Welcome message | Gives authenticated players a short welcome message and points them to `we_help`. | `we_feature_welcome` (`1`) |
 | Operator announcements | Announces when an operator joins the game. | `we_feature_opannounce` (`1`) |
 | Scoreboard clan tags | Applies an operator clan tag and hides a configured reserved clan tag for non-operators. | `we_feature_clan` (`0`) |
@@ -60,6 +61,7 @@ permissions.
 | `we_awardGive <userid> <award_id>` | Operator | Grant a catalog award. |
 | `we_awardRemove <userid> <award_id>` | Operator | Remove one count of a catalog award. |
 | `we_admin` | Operator | Open the server-driven operator menu. |
+| `we_vote` | Everyone | Open the active end-of-match map vote. |
 
 Most player-targeted commands accept a player slot/userid or a unique,
 case-insensitive name fragment. `we_ban` also accepts SteamID fragments and

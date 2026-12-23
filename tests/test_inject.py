@@ -80,6 +80,12 @@ class TestMenuInstrumentation(unittest.TestCase):
         with self.assertRaises(ValueError):
             instrument_source('void f() { getClient().execGameCommand( "mecu" ); }', "x.as")
 
+    def test_wrappers_gate_native_menus_and_match_transitions(self):
+        code = generate_wrappers("prod", debug=False)
+        self.assertIn("WE_Hooks_DispatchCommandBefore", code)
+        self.assertIn("WE_Hooks_DispatchMatchStateFinishedBefore", code)
+        self.assertIn("GT_MatchStateFinished__orig(incomingMatchState)", code)
+
 
 class TestQpath(unittest.TestCase):
     def test_section_path_shared_vs_gt(self):

@@ -52,8 +52,23 @@ def generate_wrappers(mode: str, *, debug: bool) -> str:
                 *dbg_lines,
                 "    if ( we_enabled.integer != 1 )",
                 f"        return {call};",
+                "    if ( WE_Hooks_DispatchCommandBefore( client, cmdString, argsString, argc ) )",
+                "        return true;",
                 "    if ( WE_Cmds_Dispatch( client, cmdString, argsString, argc ) )",
                 "        return true;",
+                f"    return {call};",
+                "}",
+                "",
+            ]
+            continue
+
+        if name == "GT_MatchStateFinished":
+            lines += [
+                "bool GT_MatchStateFinished( int incomingMatchState )",
+                "{",
+                *dbg_lines,
+                "    if ( we_enabled.integer == 1 && WE_Hooks_DispatchMatchStateFinishedBefore( incomingMatchState ) )",
+                "        return false;",
                 f"    return {call};",
                 "}",
                 "",

@@ -25,7 +25,7 @@ class TestMenuFrameworkWiring(unittest.TestCase):
         ]
         positions = [names.index(name) for name in order]
         self.assertEqual(positions, sorted(positions))
-        for feature in ("features/admin/ui/menu.as",):
+        for feature in ("features/admin/ui/menu.as", "features/mapvote/mapvote.as"):
             self.assertGreater(names.index(feature), names.index("ui/gateway.as"))
 
     def test_renderer_stays_below_client_expansion_budget(self):
@@ -54,6 +54,16 @@ class TestMenuFrameworkWiring(unittest.TestCase):
         self.assertNotIn("client.execGameCommand", menu)
         commands = (SRC / "features" / "admin" / "commands.as").read_text(encoding="utf-8")
         self.assertIn('WE_Cmds_Add( "we_admin", "", "Open the operator menu", true', commands)
+
+    def test_map_vote_holds_transition_and_lock(self):
+        vote = (SRC / "features" / "mapvote" / "mapvote.as").read_text(encoding="utf-8")
+        self.assertIn("WE_UI_PolicyAcquire", vote)
+        self.assertIn("WE_UI_PolicyRelease", vote)
+        self.assertIn("WE_Hooks_AddMatchStateFinishedBefore", vote)
+        self.assertIn("WE_Hooks_AddCommandBefore", vote)
+        self.assertIn("WE_Hooks_AddShutdown", vote)
+        self.assertIn("callvotevalidate", vote)
+
 
 if __name__ == "__main__":
     unittest.main()

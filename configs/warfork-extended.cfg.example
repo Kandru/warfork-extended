@@ -49,6 +49,18 @@ set we_feature_opannounce "1"
 set we_feature_startmap "1"
 set we_startmap_list ""
 
+// End-of-match map voting. Off by default and requires an explicit candidate
+// list of installed map names (space-separated). While a vote is active it
+// holds the POSTMATCH transition, blocks native callvote map requests, and
+// shows a server-owned mucu ballot. strict=1 denies every non-vote mucu until
+// the ballot closes; strict=0 still allows gameplay-critical gamemode menus.
+set we_feature_mapvote "0"
+set we_mapvote_list ""
+set we_mapvote_time "30"
+set we_mapvote_min_players "2"
+set we_mapvote_candidates "5"
+set we_mapvote_strict "1"
+
 // Scoreboard clan override (default off until tag/reserved are set)
 // Operators: we_clan_tag (put ^ color codes in the tag, e.g. ^1Kandru)
 // Non-ops matching we_clan_reserved (color-stripped, case-insensitive): "-"

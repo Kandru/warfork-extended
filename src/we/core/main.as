@@ -21,6 +21,7 @@ void WE_Init()
     WE_Startmap_Register();
     WE_Admin_Register();
     WE_AdminUI_Register();
+    WE_MapVote_Register();
     WE_UI_Register();
     // Last, so shutdown stamps disconnect data before the final storage flush.
     WE_Store_Register();

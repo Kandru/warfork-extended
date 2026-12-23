@@ -115,6 +115,7 @@ WE_MODULES = (
     "features/startmap/startmap.as",
     "features/admin/commands.as",
     "features/admin/ui/menu.as",
+    "features/mapvote/mapvote.as",
     "core/help.as",
     "core/main.as",
 )
