@@ -44,8 +44,9 @@ player currently at rank #3 in that selection; `me`, names, and SteamIDs are
 also accepted. `we_stats race` uses the current map unless a map name is given;
 race fastest times persist independently of session-history retention. Bots
 never receive statistics. Sessions need `we_stats_min_players` distinct humans
-(default 2). Bot kills, deaths, and damage are excluded unless `we_stats_include_bots` is enabled; engine rollups
-such as score, awards, and accuracy still describe the raw match. Session
+(default 2). Bot kills, deaths, and damage are excluded unless
+`we_stats_include_bots` is enabled; engine rollups such as score, awards, and
+accuracy still describe the raw match. Session
 history is pruned after `we_stats_retention_days` without removing overall or
 monthly summaries.
 
@@ -94,7 +95,7 @@ Persistent data lives under `basewf/warfork-extended/`:
 | `users/<SteamID>.txt` | Player profile snapshot, connection stamps, award counts and period claims |
 | `banlist.txt` | Ban records keyed by SteamID |
 | `report.txt` | Append-only report log for the notify tool |
-| `stats/players/<SteamID>.txt` | Per-mode overall/period summaries and bounded recent sessions |
+| `stats/players/<SteamID>.txt` | Per-mode overall/monthly summaries, race bests, and bounded recent sessions |
 | `stats/index.txt` | Statistics player index |
 | `recent_disconnects.txt` | Bounded recent-player index |
 | `awards.txt` | Award catalog, seeded with defaults when missing |

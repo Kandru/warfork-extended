@@ -28,6 +28,16 @@ class TestStatsConfiguration(unittest.TestCase):
                 rf'Cvar\s+{name}\s*\(\s*"{name}"\s*,\s*"{default}"\s*,\s*0\s*\)',
             )
 
+    def test_single_time_window_and_shared_page_size(self):
+        cvars = CVARS.read_text(encoding="utf-8")
+        config = CONFIG.read_text(encoding="utf-8")
+        self.assertNotIn("we_stats_period", cvars)
+        self.assertNotIn("we_stats_page_size", cvars)
+        self.assertNotIn("we_stats_period", config)
+        self.assertNotIn("we_stats_page_size", config)
+        self.assertIn("we_stats_retention_days", cvars)
+        self.assertIn("we_pagination_page_size", cvars)
+
     def test_example_documents_admin_controls(self):
         text = CONFIG.read_text(encoding="utf-8")
         for name in (
@@ -139,6 +149,7 @@ class TestStatsInvariants(unittest.TestCase):
         self.assertIn("WE_STATS_KILLS", ffa)
         self.assertIn("WE_STATS_DAMAGE_DEALT", ffa)
         self.assertIn("if ( session.race )", ffa)
+        self.assertIn("2000000000", ffa)
         contribution = rating[rating.index("int WE_Stats_ContributionPct") : rating.index("void WE_Stats_ApplySessionRatings")]
         self.assertIn("WE_STATS_KILLS", contribution)
         self.assertNotIn("WE_STATS_SCORE", contribution)

@@ -11,7 +11,7 @@ int WE_Stats_FfaScore( WE_StatsSession @session, WE_StatsParticipant @p )
     if ( @session == null || @p == null )
         return 0;
     if ( session.race )
-        return p.counters[WE_STATS_SCORE];
+        return p.raceBestMs > 0 ? p.raceBestMs : 2000000000;
     return p.counters[WE_STATS_KILLS] * 1000 + p.counters[WE_STATS_DAMAGE_DEALT];
 }
 
@@ -188,7 +188,8 @@ void WE_Stats_ComputeOutcomes( WE_StatsSession @session, bool live )
             if ( @other == null || !WE_Stats_IsCountable( other ) )
                 continue;
             int theirs = WE_Stats_FfaScore( session, other );
-            bool otherBetter = session.inverseScore ? ( theirs < own ) : ( theirs > own );
+            bool lowerBetter = session.race || session.inverseScore;
+            bool otherBetter = lowerBetter ? ( theirs < own ) : ( theirs > own );
             bool equal = theirs == own;
             if ( otherBetter )
                 better++;

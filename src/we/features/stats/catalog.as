@@ -362,7 +362,8 @@ String WE_Stats_FmtRaceTime( int timeMs )
         ms = "0" + ms;
     if ( millis < 10 )
         ms = "00" + ms;
-    return "" + minutes + ":" + WE_Pad2( seconds ) + "." + ms;
+    String mins = minutes < 10 ? "0" + minutes : "" + minutes;
+    return mins + ":" + WE_Pad2( seconds ) + "." + ms;
 }
 
 String WE_Stats_AmmoLabel( int ammo )
