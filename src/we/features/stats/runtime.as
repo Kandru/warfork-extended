@@ -272,7 +272,7 @@ void WE_Stats_SyncClient( WE_StatsParticipant @p, Client @client )
 void WE_Stats_StartSession()
 {
     if ( !WE_Stats_FeatureEnabled()
-         || ( weStatsSession != null && weStatsSession.active ) )
+         || ( @weStatsSession != null && weStatsSession.active ) )
         return;
     String mode = WE_Stats_ModeKey();
     if ( mode.len() == 0 )

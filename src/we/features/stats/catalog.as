@@ -346,6 +346,43 @@ String WE_Stats_ScopeLabel( const String &in scope )
     return "Period " + WE_Stats_PeriodLabel();
 }
 
+int WE_Stats_ModeCounter( const String &in event )
+{
+    if ( event == "round_win" )
+        return WE_STATS_ROUND_WINS;
+    if ( event == "bomb_pickup" )
+        return WE_STATS_BOMB_PICKUPS;
+    if ( event == "bomb_plant" )
+        return WE_STATS_BOMB_PLANTS;
+    if ( event == "bomb_defuse" )
+        return WE_STATS_BOMB_DEFUSES;
+    if ( event == "flag_capture" )
+        return WE_STATS_FLAG_CAPTURES;
+    if ( event == "flag_steal" )
+        return WE_STATS_FLAG_STEALS;
+    if ( event == "flag_recovery" )
+        return WE_STATS_FLAG_RECOVERIES;
+    if ( event == "flag_carrier_kill" )
+        return WE_STATS_FLAG_CARRIER_KILLS;
+    return -1;
+}
+
+String WE_Stats_FmtRaceTime( int timeMs )
+{
+    if ( timeMs < 0 )
+        timeMs = 0;
+    int minutes = timeMs / 60000;
+    int seconds = ( timeMs % 60000 ) / 1000;
+    int millis = timeMs % 1000;
+    String ms = "" + millis;
+    if ( millis < 100 )
+        ms = "0" + ms;
+    if ( millis < 10 )
+        ms = "0" + ms;
+    String mins = minutes < 10 ? "0" + minutes : "" + minutes;
+    return mins + ":" + WE_Pad2( seconds ) + "." + ms;
+}
+
 String WE_Stats_AmmoLabel( int ammo )
 {
     switch ( ammo )

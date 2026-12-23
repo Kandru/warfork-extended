@@ -325,30 +325,30 @@ void WE_MapVote_Act( Client @client, const String &in node, const String &in par
     transition.Redraw();
 }
 
-bool WE_MapVote_OnMatchStateFinished( int incomingMatchState )
+int WE_MapVote_OnMatchStateFinished( int incomingMatchState )
 {
     if ( !WE_MapVote_FeatureOn() )
     {
         if ( weMapVoteActive )
             WE_MapVote_Clear();
-        return false;
+        return WE_HOOK_CONTINUE;
     }
     if ( incomingMatchState != MATCH_STATE_POSTMATCH )
-        return false;
+        return WE_HOOK_CONTINUE;
 
     if ( weMapVoteActive )
     {
         if ( levelTime < weMapVoteEndsAt )
-            return true; // refuse transition until the ballot closes
+            return WE_HOOK_SKIP; // refuse transition until the ballot closes
         WE_MapVote_Finish();
-        return false; // allow the postmatch transition on this call
+        return WE_HOOK_CONTINUE; // allow the postmatch transition on this call
     }
     if ( weMapVoteTried )
-        return false;
+        return WE_HOOK_CONTINUE;
     weMapVoteTried = true;
     if ( WE_MapVote_Start() )
-        return true;
-    return false;
+        return WE_HOOK_SKIP;
+    return WE_HOOK_CONTINUE;
 }
 
 void WE_MapVote_OnMatchStateStarted()

@@ -222,6 +222,8 @@ bool WE_NextLine( const String &in data, uint pos, String &out line, uint &out n
         pos++;
         if ( ch == "\n" || ch == "\r" )
         {
+            if ( ch == "\r" && pos < data.len() && data.substr( pos, 1 ) == "\n" )
+                pos++;
             nextPos = pos;
             return true;
         }

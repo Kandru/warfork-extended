@@ -176,15 +176,15 @@ bool WE_StoreQueue( const String &in path, const String &in lockName,
         {
             int base = ( weStoreValue[i].len() > 0 && weStoreValue[i].isNumerical() )
                 ? weStoreValue[i].toInt() : 0;
-            int value = base + delta;
-            if ( value <= 0 )
+            int nextValue = base + delta;
+            if ( nextValue <= 0 )
             {
                 weStoreValue[i] = "";
                 weStoreOp[i] = WE_STORE_OP_DELETE;
             }
             else
             {
-                weStoreValue[i] = "" + value;
+                weStoreValue[i] = "" + nextValue;
             }
             return true;
         }

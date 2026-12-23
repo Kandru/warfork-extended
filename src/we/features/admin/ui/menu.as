@@ -146,8 +146,8 @@ bool WE_AdminUI_BuildBans( int page, WE_UI_Screen @screen )
     {
         String steamid = weBanListSteamId[i];
         String label = "#" + i;
-        if ( weBanListName[i].len() > 0 )
-            label += " " + weBanListName[i];
+        if ( weBanListUsername[i].len() > 0 )
+            label += " " + weBanListUsername[i];
         else
             label += " " + steamid;
         screen.AddRow( label, "unban " + steamid );
@@ -271,9 +271,9 @@ bool WE_AdminUI_BuildConfirm( const String &in node, const String &in params, WE
         WE_BanList_Reload();
         for ( int i = 0; i < int( weBanListSteamId.length() ); i++ )
         {
-            if ( weBanListSteamId[i] == steamid && weBanListName[i].len() > 0 )
+            if ( weBanListSteamId[i] == steamid && weBanListUsername[i].len() > 0 )
             {
-                name = weBanListName[i];
+                name = weBanListUsername[i];
                 break;
             }
         }
