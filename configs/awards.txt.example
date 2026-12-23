@@ -13,15 +13,18 @@
 #           [where expression] [for duration]
 #
 # triggers: kill, death, suicide, damage_dealt, damage_taken, weapon_hit,
-#           key, shots, hits, tick, manual
+#           key, shots, hits, item, carrier, tick, manual
+#   item    = inventory count increased (pickups: weapons, ammo, armor, powerups)
+#   carrier = started carrying the objective (CTF flag or bomb)
 # scope:    <duration> | life | round | session
 # duration: 500ms | 2s | 1m  (use an explicit unit)
-# facts:    weapon, ammo, key, damage, amount, distance, speed,
-#           victim_airborne, first_blood, kill_streak, death_streak,
-#           suicide_streak, revenge_streak, frags, kills_life,
-#           kills_since_damage, damage_taken_life, damage_dealt_life,
-#           damage_dealt_session, kills_session, deaths_session,
-#           since_spawn, since_last_kill, ping, still, alive, spectating
+# facts:    item, weapon, ammo, key, damage, amount, distance, speed,
+#           victim_airborne, victim_carrier, carrier, first_blood,
+#           kill_streak, death_streak, suicide_streak, revenge_streak,
+#           frags, kills_life, kills_since_damage, damage_taken_life,
+#           damage_dealt_life, damage_dealt_session, kills_session,
+#           deaths_session, since_spawn, since_last_kill, ping, still,
+#           alive, spectating
 # operators: = != < <= > >=, parentheses, and/or/not
 # for:      tick rules only; requires the condition to stay true continuously
 # manual:   never auto-grants; use we_awardGive
@@ -29,18 +32,24 @@
 # weapon values accept item names/tags (gunblade, machinegun, riotgun,
 # grenadelauncher, rocketlauncher, plasmagun, lasergun, electrobolt, instagun);
 # ammo and key values accept names/tags (forward, jump, fire, ...).
+# item values accept names/tags (quad, shell, mega, ya, ga, ra, weapons, ammo...).
 # limits:   64 awards, 4 rules per award, 128 rules total.
 first_blood|1|round|First Blood|First kill of the round|kill where first_blood=true
-payback|1|round|Payback|Kill a player after they killed you 4 times in a row|kill where revenge_streak>=4
-killing_spree|1|round|Killing Spree|8 kills without dying|kill where kill_streak>=8
-rampage|1|round|Rampage|12 kills without dying|kill where kill_streak>=12
-humiliation|1|session|Humiliation|Gunblade kill|kill where weapon=gunblade
-rocket_man|1|session|Rocket Man|3 rocket launcher kills in one session|kill count>=3 within session where weapon=rocketlauncher
+payback|1|always|Payback|Frag someone who killed you 3 times in a row|kill where revenge_streak>=3
+killing_spree|1|always|Killing Spree|8 kills without dying|kill where kill_streak>=8
+rampage|1|month|Rampage|15 kills without dying|kill where kill_streak>=15
 excellent|1|day|Excellent|2 kills within 2 seconds|kill count>=2 within 2s
-breakneck|1|week|Breakneck|Kill while moving at 1200+ speed|kill where speed>=1200
-long_shot|1|week|Long Shot|Electrobolt kill from 2000+ units|kill where weapon=electrobolt and distance>=2000
-from_downtown|1|week|From Downtown|Rocket kill from 1500+ units|kill where weapon=rocketlauncher and distance>=1500
-midair|1|week|Midair|Rocket kill on an airborne victim from 800+ units|kill where weapon=rocketlauncher and victim_airborne=true and distance>=800
-aerial_ace|1|week|Aerial Ace|2 rocket air kills in one life|kill count>=2 within life where weapon=rocketlauncher and victim_airborne=true
-eagle_eye|1|month|Eagle Eye|Instagun kill from 2500+ units|kill where weapon=instagun and distance>=2500
+triple_threat|1|hour|Triple Threat|3 kills within 4 seconds|kill count>=3 within 4s
+massacre|1|week|Massacre|4 kills within 6 seconds|kill count>=4 within 6s
 untouchable|1|once|Untouchable|5 kills in one life without taking damage|kill where kills_since_damage>=5
+long_shot|1|week|Long Shot|Kill from at least 1500 units|kill where distance>=1500
+midair|1|week|Midair|Kill an airborne enemy from 500+ units|kill where victim_airborne=true and distance>=500
+aerial_ace|1|week|Aerial Ace|2 airborne kills in one life|kill count>=2 within life where victim_airborne=true
+breakneck|1|week|Breakneck|Kill while moving at 1200+ speed|kill where speed>=1200
+humiliation|1|session|Humiliation|Gunblade kill|kill where weapon=gunblade
+killing_machine|1|session|Killing Machine|25 kills in one session|kill count>=25 within session
+heavy_hitter|1|round|Heavy Hitter|Deal 1500 damage in a round|damage_dealt sum(damage)>=1500 within round
+objective_carrier|1|session|Objective Runner|Take the flag or bomb|carrier
+carrier_hunter|1|session|Carrier Hunter|Frag an objective carrier|kill where victim_carrier=true
+power_player|1|day|Power Player|Pick up Quad Damage or Warshell|item where item=quad or item=shell
+armored|1|day|Armored|Pick up armor|item where item=ya or item=ga or item=ra

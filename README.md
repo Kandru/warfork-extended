@@ -27,9 +27,10 @@ Reports require a reason of at least three characters and have a 60-second coold
 Awards are composable and bounded: every award is either `once`, `always`
 (every matching occurrence), or allowed once per `round` (playtime match),
 `session` (map), `hour`, `day`, `week`, or `month` (UTC calendar, Monday-start
-weeks). Rules combine triggers, player/event facts, aggregates, and timed
-conditions. See [`configs/awards.txt.example`](configs/awards.txt.example) for
-the complete format and the curated defaults.
+weeks). Rules combine triggers (kills, damage, item pickups, objective
+carrier state, and more), player/event facts, aggregates, and timed conditions.
+See [`configs/awards.txt.example`](configs/awards.txt.example) for the complete
+format and the curated defaults.
 
 ![we_help](images/command_we_help.png)
 ![we_awards](images/command_we_awards.png)

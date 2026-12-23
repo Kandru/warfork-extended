@@ -28,8 +28,12 @@ class WE_AwardClient
     bool stillFlag;
     uint lastPressedKeys;
     bool statsInit;
+    bool itemBaselineReady;
+    bool carrierInit;
+    bool carrierFlag;
     int[] statsShotsBase;
     int[] statsHitsBase;
+    int[] itemCounts;
 
     int[] lifetime;
     String[] claim;
@@ -45,6 +49,7 @@ class WE_AwardClient
     {
         this.statsShotsBase.resize( AMMO_TOTAL );
         this.statsHitsBase.resize( AMMO_TOTAL );
+        this.itemCounts.resize( WE_AWARD_ITEM_TAG_MAX );
         this.lifetime.resize( WE_MAX_AWARDS );
         this.claim.resize( WE_MAX_AWARDS );
         this.aggCount.resize( WE_MAX_RULES );
@@ -64,6 +69,9 @@ class WE_AwardClient
         this.damageDealtLife = 0;
         this.stillInit = false;
         this.stillFlag = false;
+        this.itemBaselineReady = false;
+        this.carrierInit = false;
+        this.carrierFlag = false;
         for ( int r = 0; r < WE_MAX_RULES; r++ )
         {
             this.holdStart[r] = 0;
@@ -95,6 +103,9 @@ class WE_AwardClient
         this.hasLastKill = false;
         this.stillInit = false;
         this.stillFlag = false;
+        this.itemBaselineReady = false;
+        this.carrierInit = false;
+        this.carrierFlag = false;
         this.lastPressedKeys = 0;
         this.statsInit = false;
         for ( int r = 0; r < WE_MAX_RULES; r++ )
@@ -146,8 +157,13 @@ class WE_AwardClient
         this.stillZ = 0;
         this.stillInit = false;
         this.stillFlag = false;
+        this.itemBaselineReady = false;
+        this.carrierInit = false;
+        this.carrierFlag = false;
         this.lastPressedKeys = 0;
         this.statsInit = false;
+        for ( int i = 0; i < WE_AWARD_ITEM_TAG_MAX; i++ )
+            this.itemCounts[i] = 0;
         for ( int i = 0; i < AMMO_TOTAL; i++ )
         {
             this.statsShotsBase[i] = 0;
@@ -181,6 +197,7 @@ bool weAwardsFirstBloodTaken = false;
 String[] weAwardsCalendarToken( WE_AWARD_LIMIT_MONTH + 1 );
 bool weAwardsCalendarValid = false;
 uint weAwardsCalendarSecond = 0;
+bool[] weAwardVictimCarrier( maxClients );
 
 const int WE_AWARD_TIME_NONE = 2147483647;
 
@@ -223,13 +240,16 @@ void WE_Awards_FillCommonFacts( Client @client, WE_AwardClient @st )
     Entity @ent = @client.getEnt();
     bool spectating = false;
     bool alive = false;
+    bool carrier = false;
     if ( @ent != null )
     {
         spectating = ( ent.team == TEAM_SPECTATOR );
         alive = ( !spectating && !ent.isGhosting() && ent.health > 0 );
+        carrier = ( ( ent.effects & EF_CARRIER ) != 0 );
     }
     weAwardFacts[WE_AWARD_FACT_SPECTATING] = spectating ? 1 : 0;
     weAwardFacts[WE_AWARD_FACT_ALIVE] = alive ? 1 : 0;
+    weAwardFacts[WE_AWARD_FACT_CARRIER] = carrier ? 1 : 0;
 }
 
 void WE_Awards_BeginEvent( Client @client, WE_AwardClient @st )
@@ -802,6 +822,53 @@ void WE_Awards_UpdateStillState( Client @client, WE_AwardClient @st )
     }
 }
 
+void WE_Awards_ThinkCarrierClient( Client @client, WE_AwardClient @st, Entity @ent )
+{
+    bool carrying = ( ( ent.effects & EF_CARRIER ) != 0 );
+    if ( !st.carrierInit )
+    {
+        st.carrierInit = true;
+        st.carrierFlag = carrying;
+        return;
+    }
+    if ( carrying && !st.carrierFlag )
+    {
+        WE_Awards_BeginEvent( client, st );
+        weAwardFacts[WE_AWARD_FACT_CARRIER] = 1;
+        WE_Awards_Dispatch( client, st, WE_AWARD_TRIGGER_CARRIER );
+    }
+    st.carrierFlag = carrying;
+}
+
+void WE_Awards_ThinkItemsClient( Client @client, WE_AwardClient @st )
+{
+    if ( !st.itemBaselineReady )
+    {
+        for ( int tag = 0; tag < WE_AWARD_ITEM_TAG_MAX; tag++ )
+            st.itemCounts[tag] = client.inventoryCount( tag );
+        st.itemBaselineReady = true;
+        return;
+    }
+    for ( int tag = 1; tag < WE_AWARD_ITEM_TAG_MAX; tag++ )
+    {
+        int current = client.inventoryCount( tag );
+        int previous = st.itemCounts[tag];
+        if ( current < previous )
+        {
+            st.itemCounts[tag] = current;
+            continue;
+        }
+        if ( current <= previous )
+            continue;
+        int gained = current - previous;
+        st.itemCounts[tag] = current;
+        WE_Awards_BeginEvent( client, st );
+        weAwardFacts[WE_AWARD_FACT_ITEM] = tag;
+        weAwardFacts[WE_AWARD_FACT_AMOUNT] = gained;
+        WE_Awards_Dispatch( client, st, WE_AWARD_TRIGGER_ITEM );
+    }
+}
+
 void WE_Awards_ThinkSlowClient( Client @client )
 {
     if ( @client == null )
@@ -828,6 +895,10 @@ void WE_Awards_ThinkSlowClient( Client @client )
         weAwardFacts[WE_AWARD_FACT_SPEED] = int( vel.length() );
         WE_Awards_Dispatch( client, st, WE_AWARD_TRIGGER_TICK );
     }
+    if ( weAwardRuleBucketCount[WE_AWARD_TRIGGER_CARRIER] > 0 )
+        WE_Awards_ThinkCarrierClient( client, st, ent );
+    if ( weAwardRuleBucketCount[WE_AWARD_TRIGGER_ITEM] > 0 )
+        WE_Awards_ThinkItemsClient( client, st );
 
     bool needShots = ( weAwardRuleBucketCount[WE_AWARD_TRIGGER_SHOTS] > 0 );
     bool needHits = ( weAwardRuleBucketCount[WE_AWARD_TRIGGER_HITS] > 0 );
@@ -963,6 +1034,7 @@ void WE_Awards_OnDmg( Client @attackerClient, const String &args )
         separation = delta.length();
     }
     bool victimAir = ( @victimEnt.groundEntity == null && victimEnt.waterLevel == 0 );
+    bool victimCarrier = ( ( victimEnt.effects & EF_CARRIER ) != 0 );
 
     if ( hasVictim )
     {
@@ -979,6 +1051,7 @@ void WE_Awards_OnDmg( Client @attackerClient, const String &args )
         weAwardFacts[WE_AWARD_FACT_DISTANCE] = int( separation );
         weAwardFacts[WE_AWARD_FACT_SPEED] = int( horizSpeed );
         weAwardFacts[WE_AWARD_FACT_VICTIM_AIRBORNE] = victimAir ? 1 : 0;
+        weAwardFacts[WE_AWARD_FACT_VICTIM_CARRIER] = victimCarrier ? 1 : 0;
         WE_Awards_Dispatch( victim, vst, WE_AWARD_TRIGGER_DAMAGE_TAKEN );
     }
 
@@ -1003,6 +1076,7 @@ void WE_Awards_OnDmg( Client @attackerClient, const String &args )
     weAwardFacts[WE_AWARD_FACT_DISTANCE] = int( separation );
     weAwardFacts[WE_AWARD_FACT_SPEED] = int( horizSpeed );
     weAwardFacts[WE_AWARD_FACT_VICTIM_AIRBORNE] = victimAir ? 1 : 0;
+    weAwardFacts[WE_AWARD_FACT_VICTIM_CARRIER] = victimCarrier ? 1 : 0;
     WE_Awards_Dispatch( attackerClient, ast, WE_AWARD_TRIGGER_DAMAGE_DEALT );
     WE_Awards_Dispatch( attackerClient, ast, WE_AWARD_TRIGGER_WEAPON_HIT );
 }
@@ -1069,6 +1143,11 @@ void WE_Awards_OnKill( Client @attackerClient, const String &args )
         separation = delta.length();
     }
     victimAir = ( @victimEnt.groundEntity == null && victimEnt.waterLevel == 0 );
+    // Carrier effects may already be cleared by the gametype's kill handler;
+    // the before-hook snapshot preserves the pre-kill state.
+    bool victimCarrier = weAwardVictimCarrier[vpn]
+                         || ( ( victimEnt.effects & EF_CARRIER ) != 0 );
+    weAwardVictimCarrier[vpn] = false;
 
     // Victim state moved first so both event contexts see post-kill streaks.
     vst.lastKiller = attackerNum;
@@ -1100,6 +1179,7 @@ void WE_Awards_OnKill( Client @attackerClient, const String &args )
         weAwardFacts[WE_AWARD_FACT_DISTANCE] = int( separation );
         weAwardFacts[WE_AWARD_FACT_SPEED] = int( horizSpeed );
         weAwardFacts[WE_AWARD_FACT_VICTIM_AIRBORNE] = victimAir ? 1 : 0;
+        weAwardFacts[WE_AWARD_FACT_VICTIM_CARRIER] = victimCarrier ? 1 : 0;
         weAwardFacts[WE_AWARD_FACT_FIRST_BLOOD] = firstBlood ? 1 : 0;
         weAwardFacts[WE_AWARD_FACT_REVENGE_STREAK] = revenge;
         WE_Awards_Dispatch( attackerClient, ast, WE_AWARD_TRIGGER_KILL );
@@ -1110,15 +1190,24 @@ void WE_Awards_OnKill( Client @attackerClient, const String &args )
         WE_Awards_BeginEvent( victim, vst );
         weAwardFacts[WE_AWARD_FACT_WEAPON] = attackerWeapon;
         weAwardFacts[WE_AWARD_FACT_AMMO] = attackerAmmo;
+        weAwardFacts[WE_AWARD_FACT_VICTIM_CARRIER] = victimCarrier ? 1 : 0;
         WE_Awards_Dispatch( victim, vst, WE_AWARD_TRIGGER_DEATH );
     }
 }
 
-void WE_Awards_OnPlayerSpawn( WE_AwardClient @st )
+void WE_Awards_OnPlayerSpawn( Client @client, WE_AwardClient @st )
 {
     st.ClearLife();
     st.spawnTime = levelTime;
     st.hasSpawn = true;
+
+    for ( int tag = 0; tag < WE_AWARD_ITEM_TAG_MAX; tag++ )
+        st.itemCounts[tag] = client.inventoryCount( tag );
+    st.itemBaselineReady = true;
+
+    Entity @ent = @client.getEnt();
+    st.carrierInit = true;
+    st.carrierFlag = ( @ent != null && ( ent.effects & EF_CARRIER ) != 0 );
 }
 
 void WE_Awards_Think()
@@ -1136,7 +1225,9 @@ void WE_Awards_Think()
 
     bool needSlow = ( weAwardRuleBucketCount[WE_AWARD_TRIGGER_TICK] > 0
                       || weAwardRuleBucketCount[WE_AWARD_TRIGGER_SHOTS] > 0
-                      || weAwardRuleBucketCount[WE_AWARD_TRIGGER_HITS] > 0 );
+                      || weAwardRuleBucketCount[WE_AWARD_TRIGGER_HITS] > 0
+                      || weAwardRuleBucketCount[WE_AWARD_TRIGGER_ITEM] > 0
+                      || weAwardRuleBucketCount[WE_AWARD_TRIGGER_CARRIER] > 0 );
     if ( !needSlow )
         return;
     if ( weAwardsNextThink > levelTime )
@@ -1162,6 +1253,22 @@ void WE_Awards_OnDisconnect( Client @client )
     if ( @client == null )
         return;
     WE_Awards_ClearSlot( client.playerNum );
+}
+
+int WE_Awards_OnScoreEventBefore( Client @client, const String &score_event, const String &args )
+{
+    if ( we_feature_awards.integer != 1 || score_event != "kill" )
+        return WE_HOOK_CONTINUE;
+    if ( !WE_Awards_InPlaytime() )
+        return WE_HOOK_CONTINUE;
+
+    Entity @victimEnt = @G_GetEntity( args.getToken( 0 ).toInt() );
+    if ( @victimEnt == null || @victimEnt.client == null )
+        return WE_HOOK_CONTINUE;
+    int vpn = victimEnt.client.playerNum;
+    if ( vpn >= 0 && vpn < maxClients )
+        weAwardVictimCarrier[vpn] = ( ( victimEnt.effects & EF_CARRIER ) != 0 );
+    return WE_HOOK_CONTINUE;
 }
 
 void WE_Awards_OnScoreEvent( Client @client, const String &score_event, const String &args )
@@ -1226,7 +1333,7 @@ void WE_Awards_OnPlayerRespawn( Entity @ent, int old_team, int new_team )
     int pn = client.playerNum;
     if ( pn < 0 || pn >= maxClients )
         return;
-    WE_Awards_OnPlayerSpawn( weAwardClients[pn] );
+    WE_Awards_OnPlayerSpawn( client, weAwardClients[pn] );
 }
 
 void WE_Awards_Init()
@@ -1245,12 +1352,16 @@ void WE_Awards_Init()
     weAwardsCalendarSecond = 0;
 
     for ( int i = 0; i < maxClients; i++ )
+    {
+        weAwardVictimCarrier[i] = false;
         weAwardClients[i].Clear();
+    }
 }
 
 void WE_Awards_Register()
 {
     WE_Hooks_AddThinkAfter( @WE_Awards_Think );
+    WE_Hooks_AddScoreEventBefore( @WE_Awards_OnScoreEventBefore );
     WE_Hooks_AddScoreEventAfter( @WE_Awards_OnScoreEvent );
     WE_Hooks_AddMatchStateStartedAfter( @WE_Awards_OnMatchStateStarted );
     WE_Hooks_AddPlayerRespawnAfter( @WE_Awards_OnPlayerRespawn );

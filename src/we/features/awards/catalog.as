@@ -51,7 +51,9 @@ const int WE_AWARD_TRIGGER_KEY = 7;
 const int WE_AWARD_TRIGGER_SHOTS = 8;
 const int WE_AWARD_TRIGGER_HITS = 9;
 const int WE_AWARD_TRIGGER_TICK = 10;
-const int WE_AWARD_TRIGGER_TOTAL = 11;
+const int WE_AWARD_TRIGGER_ITEM = 11;
+const int WE_AWARD_TRIGGER_CARRIER = 12;
+const int WE_AWARD_TRIGGER_TOTAL = 13;
 
 const int WE_AWARD_FACT_NONE = 0;
 const int WE_AWARD_FACT_WEAPON = 1;
@@ -81,7 +83,10 @@ const int WE_AWARD_FACT_PING = 24;
 const int WE_AWARD_FACT_STILL = 25;
 const int WE_AWARD_FACT_ALIVE = 26;
 const int WE_AWARD_FACT_SPECTATING = 27;
-const int WE_AWARD_FACT_TOTAL = 28;
+const int WE_AWARD_FACT_ITEM = 28;
+const int WE_AWARD_FACT_CARRIER = 29;
+const int WE_AWARD_FACT_VICTIM_CARRIER = 30;
+const int WE_AWARD_FACT_TOTAL = 31;
 
 const int WE_FACT_KIND_NUMBER = 0;
 const int WE_FACT_KIND_BOOL = 1;
@@ -89,6 +94,7 @@ const int WE_FACT_KIND_TIME = 2;
 const int WE_FACT_KIND_WEAPON = 3;
 const int WE_FACT_KIND_AMMO = 4;
 const int WE_FACT_KIND_KEY = 5;
+const int WE_FACT_KIND_ITEM = 6;
 
 const int WE_AWARD_AGG_NONE = 0;
 const int WE_AWARD_AGG_COUNT = 1;
@@ -122,32 +128,37 @@ const int WE_RPN_OR = 11;
 
 const String WE_AWARDS_DEFAULT =
     "# id|enabled|limit|title|description|rules\n"
-    + "# limit: once | round | session | hour | day | week | month\n"
+    + "# limit: once | always | round | session | hour | day | week | month\n"
     + "# triggers: kill | death | suicide | damage_dealt | damage_taken |\n"
-    + "#           weapon_hit | key | shots | hits | tick | manual\n"
+    + "#           weapon_hit | key | shots | hits | item | carrier | tick | manual\n"
     + "# rule: trigger [count >= N | sum(fact) >= N within scope] [where expr] [for duration]\n"
     + "# scope: 500ms | 2s | 1m | life | round | session\n"
-    + "# Facts: weapon, ammo, key, damage, amount, distance, speed,\n"
-    + "#        victim_airborne, first_blood, kill_streak, death_streak,\n"
-    + "#        suicide_streak, revenge_streak, frags, kills_life,\n"
-    + "#        kills_since_damage, damage_taken_life, damage_dealt_life,\n"
-    + "#        damage_dealt_session, kills_session, deaths_session,\n"
-    + "#        since_spawn, since_last_kill, ping, still, alive,\n"
-    + "#        spectating. Durations use 500ms / 3s / 2m syntax.\n"
+    + "# Facts: item, weapon, ammo, key, damage, amount, distance, speed,\n"
+    + "#        victim_airborne, victim_carrier, carrier, first_blood,\n"
+    + "#        kill_streak, death_streak, suicide_streak, revenge_streak,\n"
+    + "#        frags, kills_life, kills_since_damage, damage_taken_life,\n"
+    + "#        damage_dealt_life, damage_dealt_session, kills_session,\n"
+    + "#        deaths_session, since_spawn, since_last_kill, ping, still,\n"
+    + "#        alive, spectating. Durations use 500ms / 3s / 2m syntax.\n"
     + "first_blood|1|round|First Blood|First kill of the round|kill where first_blood=true\n"
-    + "payback|1|round|Payback|Kill a player after they killed you 4 times in a row|kill where revenge_streak>=4\n"
-    + "killing_spree|1|round|Killing Spree|8 kills without dying|kill where kill_streak>=8\n"
-    + "rampage|1|round|Rampage|12 kills without dying|kill where kill_streak>=12\n"
-    + "humiliation|1|session|Humiliation|Gunblade kill|kill where weapon=gunblade\n"
-    + "rocket_man|1|session|Rocket Man|3 rocket launcher kills in one session|kill count>=3 within session where weapon=rocketlauncher\n"
+    + "payback|1|always|Payback|Frag someone who killed you 3 times in a row|kill where revenge_streak>=3\n"
+    + "killing_spree|1|always|Killing Spree|8 kills without dying|kill where kill_streak>=8\n"
+    + "rampage|1|month|Rampage|15 kills without dying|kill where kill_streak>=15\n"
     + "excellent|1|day|Excellent|2 kills within 2 seconds|kill count>=2 within 2s\n"
+    + "triple_threat|1|hour|Triple Threat|3 kills within 4 seconds|kill count>=3 within 4s\n"
+    + "massacre|1|week|Massacre|4 kills within 6 seconds|kill count>=4 within 6s\n"
+    + "untouchable|1|once|Untouchable|5 kills in one life without taking damage|kill where kills_since_damage>=5\n"
+    + "long_shot|1|week|Long Shot|Kill from at least 1500 units|kill where distance>=1500\n"
+    + "midair|1|week|Midair|Kill an airborne enemy from 500+ units|kill where victim_airborne=true and distance>=500\n"
+    + "aerial_ace|1|week|Aerial Ace|2 airborne kills in one life|kill count>=2 within life where victim_airborne=true\n"
     + "breakneck|1|week|Breakneck|Kill while moving at 1200+ speed|kill where speed>=1200\n"
-    + "long_shot|1|week|Long Shot|Electrobolt kill from 2000+ units|kill where weapon=electrobolt and distance>=2000\n"
-    + "from_downtown|1|week|From Downtown|Rocket kill from 1500+ units|kill where weapon=rocketlauncher and distance>=1500\n"
-    + "midair|1|week|Midair|Rocket kill on an airborne victim from 800+ units|kill where weapon=rocketlauncher and victim_airborne=true and distance>=800\n"
-    + "aerial_ace|1|week|Aerial Ace|2 rocket air kills in one life|kill count>=2 within life where weapon=rocketlauncher and victim_airborne=true\n"
-    + "eagle_eye|1|month|Eagle Eye|Instagun kill from 2500+ units|kill where weapon=instagun and distance>=2500\n"
-    + "untouchable|1|once|Untouchable|5 kills in one life without taking damage|kill where kills_since_damage>=5\n";
+    + "humiliation|1|session|Humiliation|Gunblade kill|kill where weapon=gunblade\n"
+    + "killing_machine|1|session|Killing Machine|25 kills in one session|kill count>=25 within session\n"
+    + "heavy_hitter|1|round|Heavy Hitter|Deal 1500 damage in a round|damage_dealt sum(damage)>=1500 within round\n"
+    + "objective_carrier|1|session|Objective Runner|Take the flag or bomb|carrier\n"
+    + "carrier_hunter|1|session|Carrier Hunter|Frag an objective carrier|kill where victim_carrier=true\n"
+    + "power_player|1|day|Power Player|Pick up Quad Damage or Warshell|item where item=quad or item=shell\n"
+    + "armored|1|day|Armored|Pick up armor|item where item=ya or item=ga or item=ra\n";
 
 String[] weAwardId( WE_MAX_AWARDS );
 String[] weAwardTitle( WE_MAX_AWARDS );
@@ -410,6 +421,10 @@ int WE_Awards_TriggerFromName( const String &in name )
         return WE_AWARD_TRIGGER_HITS;
     if ( s == "tick" )
         return WE_AWARD_TRIGGER_TICK;
+    if ( s == "item" )
+        return WE_AWARD_TRIGGER_ITEM;
+    if ( s == "carrier" )
+        return WE_AWARD_TRIGGER_CARRIER;
     return -1;
 }
 
@@ -470,6 +485,12 @@ int WE_Awards_FactFromName( const String &in name )
         return WE_AWARD_FACT_ALIVE;
     if ( s == "spectating" )
         return WE_AWARD_FACT_SPECTATING;
+    if ( s == "item" )
+        return WE_AWARD_FACT_ITEM;
+    if ( s == "carrier" )
+        return WE_AWARD_FACT_CARRIER;
+    if ( s == "victim_carrier" )
+        return WE_AWARD_FACT_VICTIM_CARRIER;
     return WE_AWARD_FACT_NONE;
 }
 
@@ -481,9 +502,12 @@ int WE_Awards_FactKind( int fact )
         return WE_FACT_KIND_AMMO;
     if ( fact == WE_AWARD_FACT_KEY )
         return WE_FACT_KIND_KEY;
+    if ( fact == WE_AWARD_FACT_ITEM )
+        return WE_FACT_KIND_ITEM;
     if ( fact == WE_AWARD_FACT_VICTIM_AIRBORNE || fact == WE_AWARD_FACT_FIRST_BLOOD
          || fact == WE_AWARD_FACT_STILL || fact == WE_AWARD_FACT_ALIVE
-         || fact == WE_AWARD_FACT_SPECTATING )
+         || fact == WE_AWARD_FACT_SPECTATING || fact == WE_AWARD_FACT_CARRIER
+         || fact == WE_AWARD_FACT_VICTIM_CARRIER )
         return WE_FACT_KIND_BOOL;
     if ( fact == WE_AWARD_FACT_SINCE_SPAWN || fact == WE_AWARD_FACT_SINCE_LAST_KILL )
         return WE_FACT_KIND_TIME;
@@ -757,6 +781,80 @@ int WE_Awards_ResolveWeapon( const String &in query )
     return -1;
 }
 
+int WE_Awards_ResolveItemAlias( const String &in name )
+{
+    if ( WE_EqualsIgnoreCase( name, "quad" ) || WE_EqualsIgnoreCase( name, "powerup_quad" ) )
+        return POWERUP_QUAD;
+    if ( WE_EqualsIgnoreCase( name, "shell" ) || WE_EqualsIgnoreCase( name, "warshell" )
+         || WE_EqualsIgnoreCase( name, "powerup_shell" ) )
+        return POWERUP_SHELL;
+    if ( WE_EqualsIgnoreCase( name, "mega" ) || WE_EqualsIgnoreCase( name, "megahealth" )
+         || WE_EqualsIgnoreCase( name, "health_mega" ) )
+        return HEALTH_MEGA;
+    if ( WE_EqualsIgnoreCase( name, "ya" ) || WE_EqualsIgnoreCase( name, "yellowarmor" )
+         || WE_EqualsIgnoreCase( name, "armor_ya" ) )
+        return ARMOR_YA;
+    if ( WE_EqualsIgnoreCase( name, "ga" ) || WE_EqualsIgnoreCase( name, "greenarmor" )
+         || WE_EqualsIgnoreCase( name, "armor_ga" ) )
+        return ARMOR_GA;
+    if ( WE_EqualsIgnoreCase( name, "ra" ) || WE_EqualsIgnoreCase( name, "redarmor" )
+         || WE_EqualsIgnoreCase( name, "armor_ra" ) )
+        return ARMOR_RA;
+    return -1;
+}
+
+int WE_Awards_ResolveItem( const String &in query )
+{
+    if ( query.len() == 0 )
+        return -1;
+    if ( query.isNumerical() )
+    {
+        int tag = query.toInt();
+        if ( tag > 0 && tag < WE_AWARD_ITEM_TAG_MAX && @G_GetItem( tag ) != null )
+            return tag;
+        return -1;
+    }
+
+    int alias = WE_Awards_ResolveItemAlias( query );
+    if ( alias >= 0 )
+        return alias;
+
+    int matchCount = 0;
+    int exactCount = 0;
+    Item @found = null;
+    Item @exact = null;
+    for ( int i = 1; i < WE_AWARD_ITEM_TAG_MAX; i++ )
+    {
+        Item @item = @G_GetItem( i );
+        if ( @item == null )
+            continue;
+        if ( item.name.len() == 0 )
+            continue;
+        if ( !WE_ContainsIgnoreCase( item.name, query )
+             && !WE_ContainsIgnoreCase( item.shortName, query )
+             && !WE_ContainsIgnoreCase( item.classname, query ) )
+            continue;
+        matchCount++;
+        @found = @item;
+        if ( WE_EqualsIgnoreCase( item.name, query )
+             || WE_EqualsIgnoreCase( item.shortName, query )
+             || WE_EqualsIgnoreCase( item.classname, query ) )
+        {
+            exactCount++;
+            @exact = @item;
+        }
+    }
+    if ( exactCount == 1 )
+        return exact.tag;
+    if ( matchCount == 1 )
+        return found.tag;
+
+    int weapon = WE_Awards_ResolveWeapon( query );
+    if ( weapon > 0 )
+        return weapon;
+    return WE_Awards_ResolveAmmo( query );
+}
+
 int WE_Awards_AmmoForWeapon( int weapon )
 {
     if ( weapon == WEAP_GUNBLADE )
@@ -843,6 +941,13 @@ bool WE_Awards_ParseFactValue( WE_AwardParser @p, int fact, int &out value )
             return p.Fail( "unknown key '" + raw + "'" );
         return true;
     }
+    if ( kind == WE_FACT_KIND_ITEM )
+    {
+        value = WE_Awards_ResolveItem( raw );
+        if ( value < 0 )
+            return p.Fail( "unknown item '" + raw + "'" );
+        return true;
+    }
     if ( kind == WE_FACT_KIND_BOOL )
     {
         String s = raw.tolower();
@@ -891,7 +996,8 @@ bool WE_Awards_ParseComparison( WE_AwardParser @p, int rule )
 
     int factKind = WE_Awards_FactKind( fact );
     bool equalityOnly = ( factKind == WE_FACT_KIND_BOOL || factKind == WE_FACT_KIND_WEAPON
-                          || factKind == WE_FACT_KIND_AMMO || factKind == WE_FACT_KIND_KEY );
+                          || factKind == WE_FACT_KIND_AMMO || factKind == WE_FACT_KIND_KEY
+                          || factKind == WE_FACT_KIND_ITEM );
     if ( equalityOnly && rpnOp != WE_RPN_EQ && rpnOp != WE_RPN_NE )
         return p.Fail( "only = and != are valid for this fact" );
 

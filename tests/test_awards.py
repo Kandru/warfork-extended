@@ -20,6 +20,8 @@ TRIGGERS = {
     "key",
     "shots",
     "hits",
+    "item",
+    "carrier",
     "tick",
     "manual",
 }
@@ -59,19 +61,24 @@ class TestAwardCatalog(unittest.TestCase):
         ids: set[str] = set()
         expected = {
             "first_blood": "round",
-            "payback": "round",
-            "killing_spree": "round",
-            "rampage": "round",
-            "humiliation": "session",
-            "rocket_man": "session",
+            "payback": "always",
+            "killing_spree": "always",
+            "rampage": "month",
             "excellent": "day",
-            "breakneck": "week",
+            "triple_threat": "hour",
+            "massacre": "week",
+            "untouchable": "once",
             "long_shot": "week",
-            "from_downtown": "week",
             "midair": "week",
             "aerial_ace": "week",
-            "eagle_eye": "month",
-            "untouchable": "once",
+            "breakneck": "week",
+            "humiliation": "session",
+            "killing_machine": "session",
+            "heavy_hitter": "round",
+            "objective_carrier": "session",
+            "carrier_hunter": "session",
+            "power_player": "day",
+            "armored": "day",
         }
         lines = active_lines(built_in_catalog())
         self.assertEqual(len(lines), len(expected))
@@ -98,7 +105,10 @@ class TestAwardCatalog(unittest.TestCase):
             self.assertIn(limit, text)
         self.assertIn("id|enabled|limit|title|description|rules", text)
         self.assertIn("manual", text)
+        self.assertIn("item", text)
+        self.assertIn("carrier", text)
         self.assertNotIn("freq:", text)
+        self.assertLessEqual(len(active_lines(text)), 20)
 
     def test_claim_keys_do_not_share_lifetime_namespace(self):
         text = CATALOG.read_text(encoding="utf-8")
