@@ -439,6 +439,17 @@ bool WE_Cmd_AwardRemove( Client @client, const String &argsString, int argc )
     return true;
 }
 
+bool WE_Cmd_AdminMenu( Client @client, const String &argsString, int argc )
+{
+    if ( !WE_IsOperator( client ) )
+    {
+        WE_Print( client, WE_MSG_ADMIN_REQUIRED );
+        return true;
+    }
+    WE_UI_OpenRoot( client, "admin" );
+    return true;
+}
+
 bool WE_Cmd_Users( Client @client, const String &argsString, int argc )
 {
     WE_Reply reply;
@@ -460,4 +471,5 @@ void WE_Admin_Register()
     WE_Cmds_Add( "we_changeteam", "<userid> <team>", "Move player to a team", true, @WE_Cmd_ChangeTeam );
     WE_Cmds_Add( "we_awardGive", "<userid> <award_id>", "Grant a catalog award", true, @WE_Cmd_AwardGive );
     WE_Cmds_Add( "we_awardRemove", "<userid> <award_id>", "Remove one award count", true, @WE_Cmd_AwardRemove );
+    WE_Cmds_Add( "we_admin", "", "Open the operator menu", true, @WE_Cmd_AdminMenu );
 }

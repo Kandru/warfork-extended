@@ -17,6 +17,7 @@ from inject.rename import rename_hook_definitions  # noqa: E402
 from inject.sources import assert_script_section_paths, script_section_path  # noqa: E402
 from inject.stubs import stub_orig  # noqa: E402
 from inject.wrappers import generate_wrappers  # noqa: E402
+from inject.menus import instrument_source  # noqa: E402
 
 
 class TestRename(unittest.TestCase):
@@ -58,6 +59,26 @@ class TestStubsAndWrappers(unittest.TestCase):
     def test_we_name_prefix(self):
         self.assertEqual(_we_name("ffa.as"), "we_ffa.as")
         self.assertEqual(_we_name("we_ffa.as"), "we_ffa.as")
+
+
+class TestMenuInstrumentation(unittest.TestCase):
+    def test_routes_literal_and_dynamic_calls(self):
+        src = (
+            'void f( Client @client, String cmd )\n{\n'
+            '    client.execGameCommand( "mecu \\"Pick\\" \\"A\\" \\"a\\"" );\n'
+            '    ent.client.execGameCommand( cmd );\n'
+            '    // client.execGameCommand( "mecu ignored" );\n'
+            '}\n'
+        )
+        out, count = instrument_source(src, "gametypes/x/test.as", 3)
+        self.assertEqual(count, 2)
+        self.assertIn('WE_UI_ExecGameCommand( client, "mecu', out)
+        self.assertIn('WE_UI_ExecGameCommand( ent.client, cmd, "gametypes/x/test.as", 3 )', out)
+        self.assertIn('// client.execGameCommand', out)
+
+    def test_rejects_unsupported_receiver(self):
+        with self.assertRaises(ValueError):
+            instrument_source('void f() { getClient().execGameCommand( "mecu" ); }', "x.as")
 
 
 class TestQpath(unittest.TestCase):

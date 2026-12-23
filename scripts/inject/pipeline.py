@@ -5,6 +5,7 @@ from pathlib import Path
 from .adapters import apply_stats_adapters
 from .constants import ENGINE_HOOKS, WE_GT_DIR, we_include
 from .merge import merge_custom_only, merge_sources, read_version
+from .menus import instrument_gametype_menus
 from .rename import inject_as_files
 from .sources import copy_we_sources, patch_gt_files
 from .stubs import write_stubs
@@ -43,6 +44,7 @@ def run(
     )
     per_gt = inject_as_files(progs)
     apply_stats_adapters(progs)
+    instrument_gametype_menus(progs)
     copy_we_sources(root, progs, version)
     stub_includes = write_stubs(progs, per_gt)
 
@@ -82,6 +84,7 @@ def run_custom(
 
     progs = merge_custom_only(custom_root, out)
     per_gt = inject_as_files(progs)
+    instrument_gametype_menus(progs)
     # Do not copy src/we — WE modules come from the WE pk3 via VFS.
     stub_includes = write_stubs(progs, per_gt)
 

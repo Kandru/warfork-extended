@@ -59,6 +59,7 @@ permissions.
 | `we_changeteam <userid> <team>` | Operator | Move a player to a joinable team. |
 | `we_awardGive <userid> <award_id>` | Operator | Grant a catalog award. |
 | `we_awardRemove <userid> <award_id>` | Operator | Remove one count of a catalog award. |
+| `we_admin` | Operator | Open the server-driven operator menu. |
 
 Most player-targeted commands accept a player slot/userid or a unique,
 case-insensitive name fragment. `we_ban` also accepts SteamID fragments and
