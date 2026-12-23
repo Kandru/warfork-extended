@@ -1,7 +1,13 @@
+// Player profiles and recent disconnects — identity-keyed profile documents,
+// connection/disconnection stamps, and a bounded offline-player index. All
+// persistence goes through storage; public custom-gametype accessors live in
+// player/player_data.as.
+
 const int WE_MAX_RECENT_DISCONNECTS = 25;
 const int WE_RECENT_WORK_MAX = 128;
 const String WE_RECENT_DISCONNECTS_PATH = "warfork-extended/recent_disconnects.txt";
 const String WE_RECENT_DISCONNECTS_LOCK = "recent_disconnects";
+const String WE_RECENT_KEY_PREFIX = "recent_";
 
 String[] weRecentIds( WE_RECENT_WORK_MAX );
 uint[] weRecentUnix( WE_RECENT_WORK_MAX );
@@ -22,7 +28,7 @@ bool WE_UserExists( const String &in steamid )
     String path = WE_UserPath( steamid );
     if ( path.len() == 0 )
         return false;
-    return WE_FileExists( path );
+    return WE_StoreExists( path );
 }
 
 bool WE_UserLoad( const String &in steamid, String &out data )
@@ -31,38 +37,43 @@ bool WE_UserLoad( const String &in steamid, String &out data )
     String path = WE_UserPath( steamid );
     if ( path.len() == 0 )
         return false;
-    return WE_LoadFile( path, data );
+    if ( !WE_StoreExists( path ) )
+        return false;
+    data = WE_StoreLoad( path );
+    return true;
 }
 
 String WE_UserGet( const String &in steamid, const String &in key )
 {
-    String data;
-    if ( !WE_UserLoad( steamid, data ) )
+    String path = WE_UserPath( steamid );
+    if ( path.len() == 0 )
         return "";
-    return WE_KvGet( data, key );
+    return WE_StoreGet( path, key );
 }
 
-void WE_UserSet( const String &in steamid, const String &in key, const String &in value )
+bool WE_UserSet( const String &in steamid, const String &in key, const String &in value )
 {
     String path = WE_UserPath( steamid );
     if ( path.len() == 0 )
-        return;
+        return false;
+    return WE_StoreSet( path, "user_" + steamid, key, value );
+}
 
-    String lockName = "user_" + steamid;
-    String data;
-    if ( !WE_LockedLoad( path, lockName, data ) )
-        return;
-    data = WE_KvSet( data, key, WE_SanitizeField( value ) );
-    WE_LockedCommit( path, lockName, data );
+int WE_UserAdd( const String &in steamid, const String &in key, int delta )
+{
+    String path = WE_UserPath( steamid );
+    if ( path.len() == 0 )
+        return 0;
+    return WE_StoreAdd( path, "user_" + steamid, key, delta );
 }
 
 uint WE_UserLeaveUnixFromData( const String &in data )
 {
-    String disc = WE_KvGet( data, "last_disconnected_unix" );
+    String disc = WE_DocGet( data, "last_disconnected_unix" );
     if ( disc.len() > 0 && disc.isNumerical() )
         return uint( disc.toInt() );
 
-    String conn = WE_KvGet( data, "last_connected_unix" );
+    String conn = WE_DocGet( data, "last_connected_unix" );
     if ( conn.len() > 0 && conn.isNumerical() )
         return uint( conn.toInt() );
     return 0;
@@ -70,10 +81,10 @@ uint WE_UserLeaveUnixFromData( const String &in data )
 
 String WE_UserLeaveHumanFromData( const String &in data )
 {
-    String disc = WE_KvGet( data, "last_disconnected" );
+    String disc = WE_DocGet( data, "last_disconnected" );
     if ( disc.len() > 0 )
         return disc;
-    return WE_KvGet( data, "last_connected" );
+    return WE_DocGet( data, "last_connected" );
 }
 
 uint WE_UserLeaveUnix( const String &in steamid )
@@ -103,25 +114,22 @@ void WE_UserStamp( Client @client, bool connected )
 
     String path = WE_UserPath( steamid );
     String lockName = "user_" + steamid;
-    String data;
-    if ( !WE_LockedLoad( path, lockName, data ) )
-        return;
 
     String snapshot;
     WE_SnapshotUserInfo( client, snapshot );
-    data = WE_KvMergeBlob( data, snapshot );
-    data = WE_KvDelete( data, "password" );
+    WE_StoreSetDocument( path, lockName, snapshot );
+    WE_StoreDelete( path, lockName, "password" );
     if ( connected )
     {
-        data = WE_KvSet( data, "last_connected", WE_HumanTimeNow() );
-        data = WE_KvSet( data, "last_connected_unix", WE_UnixTimestamp() );
+        WE_StoreSet( path, lockName, "last_connected", WE_HumanTimeNow() );
+        WE_StoreSet( path, lockName, "last_connected_unix", WE_UnixTimestamp() );
     }
     else
     {
-        data = WE_KvSet( data, "last_disconnected", WE_HumanTimeNow() );
-        data = WE_KvSet( data, "last_disconnected_unix", WE_UnixTimestamp() );
+        WE_StoreSet( path, lockName, "last_disconnected", WE_HumanTimeNow() );
+        WE_StoreSet( path, lockName, "last_disconnected_unix", WE_UnixTimestamp() );
+        WE_StoreFlushPath( path );
     }
-    WE_LockedCommit( path, lockName, data );
 }
 
 void WE_UserTouchConnected( Client @client )
@@ -151,12 +159,21 @@ void WE_RecentDisconnects_ParseIntoWork( const String &in data )
     uint pos = 0;
     while ( WE_NextLine( data, pos, line, pos ) )
     {
-        line = WE_Trim( line );
-        if ( !WE_ValidSteamId( line ) )
+        String key;
+        String value;
+        if ( !WE_SplitKeyValue( line, key, value ) )
+            continue;
+        if ( key.len() <= WE_RECENT_KEY_PREFIX.len()
+            || key.substr( 0, WE_RECENT_KEY_PREFIX.len() ) != WE_RECENT_KEY_PREFIX )
+            continue;
+        String steamid = key.substr( WE_RECENT_KEY_PREFIX.len(), key.len() - WE_RECENT_KEY_PREFIX.len() );
+        if ( !WE_ValidSteamId( steamid ) )
             continue;
         if ( weRecentCount >= WE_RECENT_WORK_MAX )
             break;
-        weRecentIds[weRecentCount] = line;
+        weRecentIds[weRecentCount] = steamid;
+        weRecentUnix[weRecentCount] = ( value.len() > 0 && value.isNumerical() )
+            ? uint( value.toInt() ) : 0;
         weRecentCount++;
     }
 }
@@ -201,29 +218,25 @@ bool WE_RecentDisconnects_AddBufferContains( const String &in steamid )
     return false;
 }
 
-// Lock, reload, upsert weRecentAddIds[0..weRecentAddCount), sort, cap, write.
-// If stampedNow, add-buffer ids use WE_UnixSeconds() (caller just wrote leave stamps).
+// Upsert the add buffer, merge with concurrent writes, sort, cap, and queue
+// only changed keys. If stampedNow, buffer ids use WE_UnixSeconds().
 bool WE_RecentDisconnects_MergeAddBuffer( bool stampedNow )
 {
     if ( weRecentAddCount <= 0 )
         return false;
-    if ( !WE_TryLock( WE_RECENT_DISCONNECTS_LOCK ) )
-        return false;
 
-    String data;
-    WE_LoadFile( WE_RECENT_DISCONNECTS_PATH, data );
+    String data = WE_StoreLoad( WE_RECENT_DISCONNECTS_PATH );
     WE_RecentDisconnects_ParseIntoWork( data );
 
     for ( int i = 0; i < weRecentAddCount; i++ )
     {
         String steamid = weRecentAddIds[i];
-        if ( !WE_ValidSteamId( steamid ) )
-            continue;
-        if ( WE_RecentDisconnects_WorkContains( steamid ) )
+        if ( !WE_ValidSteamId( steamid ) || WE_RecentDisconnects_WorkContains( steamid ) )
             continue;
         if ( weRecentCount >= WE_RECENT_WORK_MAX )
             break;
         weRecentIds[weRecentCount] = steamid;
+        weRecentUnix[weRecentCount] = 0;
         weRecentCount++;
     }
 
@@ -242,16 +255,39 @@ bool WE_RecentDisconnects_MergeAddBuffer( bool stampedNow )
     if ( keep > WE_MAX_RECENT_DISCONNECTS )
         keep = WE_MAX_RECENT_DISCONNECTS;
 
-    String content = "";
+    String line;
+    uint pos = 0;
+    while ( WE_NextLine( data, pos, line, pos ) )
+    {
+        String key;
+        String value;
+        if ( !WE_SplitKeyValue( line, key, value ) )
+            continue;
+        if ( key.len() <= WE_RECENT_KEY_PREFIX.len()
+            || key.substr( 0, WE_RECENT_KEY_PREFIX.len() ) != WE_RECENT_KEY_PREFIX )
+            continue;
+        String steamid = key.substr( WE_RECENT_KEY_PREFIX.len(), key.len() - WE_RECENT_KEY_PREFIX.len() );
+        bool retained = false;
+        for ( int i = 0; i < keep; i++ )
+        {
+            if ( weRecentIds[i] == steamid )
+            {
+                retained = true;
+                break;
+            }
+        }
+        if ( !retained )
+            WE_StoreDelete( WE_RECENT_DISCONNECTS_PATH, WE_RECENT_DISCONNECTS_LOCK, key );
+    }
+
     for ( int i = 0; i < keep; i++ )
     {
         if ( weRecentIds[i].len() == 0 )
             continue;
-        content += weRecentIds[i] + "\n";
+        WE_StoreSet( WE_RECENT_DISCONNECTS_PATH, WE_RECENT_DISCONNECTS_LOCK,
+            WE_RECENT_KEY_PREFIX + weRecentIds[i], "" + weRecentUnix[i] );
     }
-    WE_WriteFile( WE_RECENT_DISCONNECTS_PATH, content );
-    WE_Unlock( WE_RECENT_DISCONNECTS_LOCK );
-    return true;
+    return WE_StoreFlushPath( WE_RECENT_DISCONNECTS_PATH );
 }
 
 bool WE_RecentDisconnects_MergeOne( const String &in steamid )
@@ -283,17 +319,14 @@ bool WE_RecentDisconnects_IsKnown( const String &in steamid )
     if ( WE_UserExists( steamid ) )
         return true;
 
-    String data;
-    if ( !WE_LoadFile( WE_RECENT_DISCONNECTS_PATH, data ) )
-        return false;
-
+    String data = WE_StoreLoad( WE_RECENT_DISCONNECTS_PATH );
     WE_RecentDisconnects_ParseIntoWork( data );
     return WE_RecentDisconnects_WorkContains( steamid );
 }
 
 bool WE_RecentDisconnects_NameMatchesData( const String &in data, const String &in query )
 {
-    String name = WE_KvGet( data, "name" );
+    String name = WE_DocGet( data, "name" );
     if ( name.len() == 0 )
         return false;
     return WE_ContainsIgnoreCase( WE_StripColors( name ), query );
@@ -301,7 +334,7 @@ bool WE_RecentDisconnects_NameMatchesData( const String &in data, const String &
 
 bool WE_RecentDisconnects_NameEqualsData( const String &in data, const String &in query )
 {
-    String name = WE_KvGet( data, "name" );
+    String name = WE_DocGet( data, "name" );
     if ( name.len() == 0 )
         return false;
     return WE_EqualsIgnoreCase( WE_StripColors( name ), query );
@@ -338,8 +371,8 @@ bool WE_ClientIsOnlineBySteamId( const String &in steamid )
 // Listed recents: newest first, skip empty / currently online, cap at WE_MAX_RECENT_DISCONNECTS.
 int WE_RecentDisconnects_LoadListed()
 {
-    String data;
-    if ( !WE_LoadFile( WE_RECENT_DISCONNECTS_PATH, data ) || data.len() == 0 )
+    String data = WE_StoreLoad( WE_RECENT_DISCONNECTS_PATH );
+    if ( data.len() == 0 )
     {
         WE_RecentDisconnects_ClearWork();
         return 0;
@@ -528,7 +561,5 @@ void WE_Users_OnShutdown()
 
 void WE_Users_Init()
 {
-    if ( !WE_FileExists( WE_RECENT_DISCONNECTS_PATH ) )
-        WE_WriteFileLocked( WE_RECENT_DISCONNECTS_PATH, WE_RECENT_DISCONNECTS_LOCK, "" );
     WE_RecentDisconnects_MergeConnected();
 }

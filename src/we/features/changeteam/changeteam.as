@@ -1,3 +1,6 @@
+// Change-team action — resolves joinable teams and moves a client. Console
+// syntax and permissions live in admin; callers receive a typed result code.
+
 bool WE_ChangeTeam_IsJoinable( int teamId )
 {
     return WE_Console_TeamIsJoinable( teamId );
@@ -99,49 +102,22 @@ int WE_ChangeTeam_TeamFromQuery( Client @client, const String &in query )
     return -1;
 }
 
-bool WE_Cmd_ChangeTeam( Client @client, const String &argsString, int argc )
+const int WE_CHANGETEAM_OK = 0;
+const int WE_CHANGETEAM_SAME = 1;
+const int WE_CHANGETEAM_FAILED = -1;
+
+int WE_ChangeTeam_Apply( Client @target, int teamId )
 {
     if ( we_feature_changeteam.integer != 1 )
-    {
-        WE_Print( client, WE_MSG_CHANGETEAM_DISABLED );
-        return true;
-    }
-
-    String userTok = argsString.getToken( 0 );
-    String teamTok = argsString.getToken( 1 );
-    if ( userTok.len() == 0 || teamTok.len() == 0 )
-    {
-        WE_ChangeTeam_PrintUsage( client );
-        return true;
-    }
-
-    Client @target = @WE_ClientFromArg( client, argsString, WE_MSG_CHANGETEAM_USAGE, true, true );
+        return WE_CHANGETEAM_FAILED;
     if ( @target == null )
-    {
-        WE_Reply reply;
-        WE_Reply_AddTeams( reply );
-        reply.Send( client );
-        return true;
-    }
-    if ( !WE_ClientListed( target, true ) )
-    {
-        WE_ChangeTeam_PrintUsage( client );
-        return true;
-    }
-
-    int teamId = WE_ChangeTeam_TeamFromQuery( client, teamTok );
-    if ( teamId < 0 )
-        return true;
+        return WE_CHANGETEAM_FAILED;
 
     Entity @ent = @target.getEnt();
     if ( @ent == null )
-        return true;
-
+        return WE_CHANGETEAM_FAILED;
     if ( target.team == teamId && ent.team == teamId )
-    {
-        WE_Print( client, WE_MSG_CHANGETEAM_SAME );
-        return true;
-    }
+        return WE_CHANGETEAM_SAME;
 
     // Client.team is a raw field write; G_Teams_SetTeam ghosts then queues spawn.
     target.team = teamId;
@@ -149,13 +125,5 @@ bool WE_Cmd_ChangeTeam( Client @client, const String &argsString, int argc )
     @ent = @target.getEnt();
     if ( @ent != null )
         ent.spawnqueueAdd();
-
-    WE_Print( target, WE_MSG_CHANGETEAM_NOTIFY );
-    WE_Print( client, WE_MSG_CHANGETEAM_DONE );
-    return true;
-}
-
-void WE_ChangeTeam_Register()
-{
-    WE_Cmds_Add( "we_changeteam", "<userid> <team>", "Move player to a team", true, @WE_Cmd_ChangeTeam );
+    return WE_CHANGETEAM_OK;
 }

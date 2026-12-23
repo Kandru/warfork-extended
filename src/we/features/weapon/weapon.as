@@ -1,3 +1,6 @@
+// Weapon operations — resolves items and performs give/remove/strip actions.
+// No console commands are registered here; admin/commands.as owns their syntax.
+
 void WE_Weapon_PrintUsage( Client @client, const String &in usage )
 {
     WE_Reply reply;
@@ -161,52 +164,36 @@ bool WE_Weapon_ParseArgs( Client @client, const String &argsString, int argc, co
     return true;
 }
 
-bool WE_Cmd_WeaponGive( Client @client, const String &argsString, int argc )
+void WE_Weapon_Give( Client @target, Item @item )
 {
     if ( we_feature_weapon.integer != 1 )
-    {
-        WE_Print( client, WE_MSG_WEAPON_DISABLED );
-        return true;
-    }
-
-    Client @target = null;
-    Item @item = null;
-    if ( !WE_Weapon_ParseArgs( client, argsString, argc, WE_MSG_WEAPON_GIVE_USAGE, target, item ) )
-        return true;
+        return;
+    if ( @target == null || @item == null )
+        return;
 
     target.inventoryGiveItem( item.tag );
     WE_Weapon_GiveAmmo( target, item );
     if ( ( item.type & IT_WEAPON ) != 0 )
         target.selectWeapon( item.tag );
-
-    WE_Print( client, WE_MSG_WEAPON_GIVE_DONE );
-    return true;
 }
 
-bool WE_Cmd_WeaponRemove( Client @client, const String &argsString, int argc )
+void WE_Weapon_Remove( Client @target, Item @item )
 {
     if ( we_feature_weapon.integer != 1 )
-    {
-        WE_Print( client, WE_MSG_WEAPON_DISABLED );
-        return true;
-    }
-
-    Client @target = null;
-    Item @item = null;
-    if ( !WE_Weapon_ParseArgs( client, argsString, argc, WE_MSG_WEAPON_REMOVE_USAGE, target, item ) )
-        return true;
+        return;
+    if ( @target == null || @item == null )
+        return;
 
     int tag = item.tag;
     target.inventorySetCount( tag, 0 );
     if ( ( item.type & IT_WEAPON ) != 0 )
         WE_Weapon_SelectFallback( target, tag );
-
-    WE_Print( client, WE_MSG_WEAPON_REMOVE_DONE );
-    return true;
 }
 
 void WE_Weapon_Strip( Client @target )
 {
+    if ( we_feature_weapon.integer != 1 )
+        return;
     if ( @target == null )
         return;
 
@@ -223,28 +210,4 @@ void WE_Weapon_Strip( Client @target )
     }
 
     WE_Weapon_SelectFallback( target, target.weapon );
-}
-
-bool WE_Cmd_WeaponStrip( Client @client, const String &argsString, int argc )
-{
-    if ( we_feature_weapon.integer != 1 )
-    {
-        WE_Print( client, WE_MSG_WEAPON_DISABLED );
-        return true;
-    }
-
-    Client @target = @WE_ClientFromArg( client, argsString, WE_MSG_WEAPON_STRIP_USAGE, true, true );
-    if ( @target == null )
-        return true;
-
-    WE_Weapon_Strip( target );
-    WE_Print( client, WE_MSG_WEAPON_STRIP_DONE );
-    return true;
-}
-
-void WE_Weapon_Register()
-{
-    WE_Cmds_Add( "we_weaponGive", "<userid> <weaponid>", "Give an item", true, @WE_Cmd_WeaponGive );
-    WE_Cmds_Add( "we_weaponRemove", "<userid> <weaponid>", "Remove an item", true, @WE_Cmd_WeaponRemove );
-    WE_Cmds_Add( "we_weaponStrip", "<userid>", "Strip all weapons and ammo", true, @WE_Cmd_WeaponStrip );
 }

@@ -401,8 +401,8 @@ void WE_Reply_AddRecentDisconnects( WE_Reply @reply )
         String steamid = weRecentIds[i];
         String data;
         WE_UserLoad( steamid, data );
-        String name = WE_KvGet( data, "name" );
-        String clan = WE_KvGet( data, "clan" );
+        String name = WE_DocGet( data, "name" );
+        String clan = WE_DocGet( data, "clan" );
         WE_Reply_AddOfflineRow( reply, WE_RECENT_ID_BASE + i, name, clan, steamid, false );
     }
 }
@@ -431,8 +431,8 @@ void WE_Reply_AddRecentMatches( WE_Reply @reply, const String &in query, bool by
             WE_Reply_BeginPlayersTable( reply, false );
             started = true;
         }
-        String name = WE_KvGet( data, "name" );
-        String clan = WE_KvGet( data, "clan" );
+        String name = WE_DocGet( data, "name" );
+        String clan = WE_DocGet( data, "clan" );
         WE_Reply_AddOfflineRow( reply, WE_RECENT_ID_BASE + i, name, clan, steamid, false );
     }
 }

@@ -1,3 +1,7 @@
+// Report log — append-only records consumed by the optional notify tool.
+// Keeps the established comma-separated line format for tool compatibility;
+// storage supplies the lock and append operation.
+
 const String WE_REPORT_PATH = "warfork-extended/report.txt";
 const uint WE_REPORT_COOLDOWN_SEC = 60;
 const uint WE_REPORT_REASON_MIN_LEN = 3;
@@ -82,6 +86,8 @@ String WE_Report_Hostname()
 
 bool WE_Report_Add( Client @actor, Client @target, const String &in reason )
 {
+    if ( we_feature_report.integer != 1 )
+        return false;
     if ( @actor == null || @target == null )
         return false;
 
@@ -105,7 +111,7 @@ bool WE_Report_Add( Client @actor, Client @target, const String &in reason )
         + ", " + reason
         + "\n";
 
-    if ( !WE_AppendFileLocked( WE_REPORT_PATH, "report", line ) )
+    if ( !WE_StoreAppend( WE_REPORT_PATH, "report", line ) )
         return false;
 
     WE_Report_MarkCooldown( actor );

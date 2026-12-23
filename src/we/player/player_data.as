@@ -1,4 +1,8 @@
-// Custom gamemode player data — keys always stored as cust_*
+// Public player-data API for custom gametypes.
+// Identity is SteamID64 (17 digits); bots and invalid IDs are ignored. Keys are
+// sanitized and prefixed with cust_ so they cannot collide with WE-owned fields.
+// Values are single-line strings; writes are queued and flushed by storage.
+// Requires we_enabled 1. Reads and writes by SteamID also work while offline.
 
 const String WE_PLAYER_DATA_PREFIX = "cust_";
 

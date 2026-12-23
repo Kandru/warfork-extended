@@ -34,16 +34,7 @@ bool WE_Cmd_Help( Client @client, const String &argsString, int argc )
     return true;
 }
 
-bool WE_Cmd_Users( Client @client, const String &argsString, int argc )
-{
-    WE_Reply reply;
-    WE_Reply_AddPlayers( reply, true, true );
-    reply.Send( client );
-    return true;
-}
-
 void WE_CoreCmds_Register()
 {
     WE_Cmds_Add( "we_help", "", "List commands", false, @WE_Cmd_Help );
-    WE_Cmds_Add( "we_users", "", "List connected players", true, @WE_Cmd_Users );
 }

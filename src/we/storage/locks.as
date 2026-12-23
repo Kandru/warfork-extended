@@ -1,3 +1,6 @@
+// Cross-server soft locks — the low-level mutex used only by storage. One file
+// holds short-lived timestamp/owner entries; stale locks expire automatically.
+
 // Soft locks — one file, 1s TTL, owner = ip:port.
 // Line: name=unix_sec@ip:port
 // Timed-out locks may be taken by any server (old line replaced).
@@ -141,42 +144,6 @@ void WE_Unlock( const String &in name )
     WE_LoadFile( WE_LOCKS_PATH, data );
     data = WE_Locks_Rebuild( data, name, false, nowSec );
     WE_WriteFile( WE_LOCKS_PATH, data );
-}
-
-// Reads (WE_LoadFile) never lock. Use this for all shared data writes.
-bool WE_WriteFileLocked( const String &in path, const String &in lockName, const String &in content )
-{
-    if ( !WE_TryLock( lockName ) )
-        return false;
-    WE_WriteFile( path, content );
-    WE_Unlock( lockName );
-    return true;
-}
-
-// Append under soft lock (log-style files).
-bool WE_AppendFileLocked( const String &in path, const String &in lockName, const String &in content )
-{
-    if ( !WE_TryLock( lockName ) )
-        return false;
-    G_AppendToFile( path, content );
-    WE_Unlock( lockName );
-    return true;
-}
-
-// Lock, then load. Caller must WE_LockedCommit (lock TTL is 1s).
-bool WE_LockedLoad( const String &in path, const String &in lockName, String &out data )
-{
-    data = "";
-    if ( !WE_TryLock( lockName ) )
-        return false;
-    WE_LoadFile( path, data );
-    return true;
-}
-
-void WE_LockedCommit( const String &in path, const String &in lockName, const String &in data )
-{
-    WE_WriteFile( path, data );
-    WE_Unlock( lockName );
 }
 
 void WE_Locks_ReleaseAll()

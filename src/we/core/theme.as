@@ -114,47 +114,41 @@ String WE_Theme_Prefix()
 
 void WE_Theme_SeedIfMissing()
 {
-    if ( WE_FileExists( WE_THEME_PATH ) )
+    if ( WE_StoreExists( WE_THEME_PATH ) )
         return;
-    WE_WriteFileLocked( WE_THEME_PATH, WE_THEME_LOCK, WE_THEME_DEFAULT );
+    WE_StoreReplace( WE_THEME_PATH, WE_THEME_LOCK, WE_THEME_DEFAULT );
 }
 
 void WE_Theme_Load()
 {
     WE_Theme_ApplyDefaults();
 
-    String data;
-    if ( !WE_LoadFile( WE_THEME_PATH, data ) )
+    String data = WE_StoreLoad( WE_THEME_PATH );
+    if ( data.len() == 0 )
         return;
 
+    String[] roles( 8 );
+    roles[0] = "accent";
+    roles[1] = "header";
+    roles[2] = "sep";
+    roles[3] = "marker";
+    roles[4] = "body";
+    roles[5] = "success";
+    roles[6] = "error";
+    roles[7] = "warn";
     bool found = false;
-    String line;
-    uint pos = 0;
-    while ( WE_NextLine( data, pos, line, pos ) )
+    for ( uint i = 0; i < roles.length(); i++ )
     {
-        if ( line.len() == 0 )
+        String value = WE_DocGet( data, roles[i] );
+        if ( value.len() == 0 || WE_Theme_NameToColor( value ).len() == 0 )
             continue;
-        if ( line.substr( 0, 1 ) == "#" )
-            continue;
-
-        String key;
-        String value;
-        if ( !WE_SplitKeyValue( line, key, value ) )
-            continue;
-        key = WE_Trim( key );
-        value = WE_Trim( value );
-        if ( key.len() == 0 || value.len() == 0 )
-            continue;
-        if ( WE_Theme_NameToColor( value ).len() == 0 )
-            continue;
-
-        WE_Theme_SetRole( key, value );
+        WE_Theme_SetRole( roles[i], value );
         found = true;
     }
 
     if ( !found )
     {
-        WE_WriteFileLocked( WE_THEME_PATH, WE_THEME_LOCK, WE_THEME_DEFAULT );
+        WE_StoreReplace( WE_THEME_PATH, WE_THEME_LOCK, WE_THEME_DEFAULT );
         WE_Theme_ApplyDefaults();
     }
 }

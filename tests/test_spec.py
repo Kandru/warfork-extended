@@ -3,7 +3,6 @@ from __future__ import annotations
 import unittest
 
 from spec import (
-    we_ban_parse_line,
     we_is_ident_name,
     we_kv_file_name,
     we_kv_get,
@@ -94,21 +93,6 @@ class TestLocks(unittest.TestCase):
         self.assertTrue(we_locks_is_active(102, 100))
         self.assertFalse(we_locks_is_active(200, 100))
         self.assertFalse(we_locks_is_active(0, 100))
-
-
-class TestBanCsv(unittest.TestCase):
-    def test_parse_valid(self):
-        row = we_ban_parse_line(
-            "1700000000, 76561198000000000, n, c, by, 76561198000000001, cheat"
-        )
-        self.assertIsNotNone(row)
-        assert row is not None
-        self.assertEqual(row[1], "76561198000000000")
-
-    def test_drops_kv_garbage_and_bad_id(self):
-        self.assertIsNone(we_ban_parse_line("name=unix@ip:port"))
-        self.assertIsNone(we_ban_parse_line("1, ../theme, n, c, by, bys, r"))
-        self.assertIsNone(we_ban_parse_line(""))
 
 
 class TestStartmapFilter(unittest.TestCase):

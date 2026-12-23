@@ -131,29 +131,6 @@ def we_locks_is_active(locked_at: int, now_sec: int) -> bool:
     return (now_sec - locked_at) < LOCK_TTL_SEC
 
 
-def we_ban_looks_like_kv_garbage(line: str) -> bool:
-    for ch in line:
-        if ch == "=":
-            return True
-        if ch == ",":
-            return False
-    return False
-
-
-def we_ban_parse_line(line: str) -> list[str] | None:
-    if not line:
-        return None
-    if we_ban_looks_like_kv_garbage(line):
-        return None
-    fields = [part.strip() for part in line.split(",")]
-    while len(fields) < 7:
-        fields.append("")
-    fields = fields[:7]
-    if not we_valid_steam_id(fields[1]):
-        return None
-    return fields
-
-
 def we_startmap_filter_list(raw: str, installed: set[str]) -> list[str]:
     """Ident tokens in installed, first-seen order, case-insensitive dedupe."""
     want = {m.lower() for m in installed}

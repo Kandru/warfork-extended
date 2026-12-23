@@ -16,7 +16,18 @@ void WE_Cmds_AddEx( const String &in name, const String &in params, const String
     if ( @handler == null )
         return;
     if ( weCmdCount >= WE_MAX_CMDS )
+    {
+        G_Print( "WE command registry full; command not registered: " + name + "\n" );
         return;
+    }
+    for ( int i = 0; i < weCmdCount; i++ )
+    {
+        if ( weCmdNames[i] == name )
+        {
+            G_Print( "WE duplicate command ignored: " + name + "\n" );
+            return;
+        }
+    }
 
     weCmdNames[weCmdCount] = name;
     weCmdParams[weCmdCount] = params;

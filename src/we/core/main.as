@@ -1,19 +1,13 @@
+// Startup is split: Register() wires hooks/commands without touching engine
+// state; Init_After() runs once the wrapped gametype has initialized.
 void WE_Init()
 {
-    if ( !WE_FileExists( WE_BANLIST_PATH ) )
-        WE_WriteFileLocked( WE_BANLIST_PATH, "banlist", "" );
-    if ( !WE_FileExists( WE_REPORT_PATH ) )
-        WE_WriteFileLocked( WE_REPORT_PATH, "report", "" );
-
-    WE_Theme_Init();
     WE_Locks_Register();
+    WE_Theme_Init();
     WE_CoreCmds_Register();
     WE_Users_Register();
     WE_Operators_Register();
-    WE_Ban_Register();
-    WE_Weapon_Register();
-    WE_Respawn_Register();
-    WE_ChangeTeam_Register();
+    WE_BanList_Register();
     WE_Awards_Register();
     WE_Awards_RegisterCmds();
     WE_Report_Register();
@@ -22,13 +16,16 @@ void WE_Init()
     WE_Clan_Register();
     WE_NickBan_Register();
     WE_Startmap_Register();
+    WE_Admin_Register();
+    // Last, so shutdown stamps disconnect data before the final storage flush.
+    WE_Store_Register();
 }
 
 void WE_Init_After()
 {
     WE_Cmds_RegisterEngine();
     WE_Users_Init();
-    WE_Ban_Init();
+    WE_BanList_Init();
     WE_Awards_Init();
     G_Print( WE_MSG_INIT_PREFIX + WE_VERSION + WE_MSG_INIT_SUFFIX );
 }

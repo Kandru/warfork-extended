@@ -3,7 +3,7 @@
 Cvar we_enabled( "we_enabled", "1", 0 );
 Cvar we_debug( "we_debug", "0", 0 );
 Cvar we_operators( "we_operators", "", 0 );
-Cvar we_feature_ban( "we_feature_ban", "1", 0 );
+Cvar we_feature_banlist( "we_feature_banlist", "1", 0 );
 Cvar we_feature_weapon( "we_feature_weapon", "1", 0 );
 Cvar we_feature_respawn( "we_feature_respawn", "1", 0 );
 Cvar we_feature_changeteam( "we_feature_changeteam", "1", 0 );
