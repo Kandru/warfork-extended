@@ -1,12 +1,12 @@
 # id|enabled|kind|freq|p1|p2|title|description
 # Loaded once at gametype init (server start / map change). Edit then change map.
-# Full reference: awards.md
+# Kinds, filters, and frequency constants: src/we/features/awards/awards.as
 # freq: every | map | round | once
 #   round = once per match playtime (not CA/bomb intra-match rounds)
 # Duration params are seconds. ping_high: p1=ping threshold, p2=seconds (0 = spike).
 # range_kill / air_kill: p1 = minimum 3D distance (units). air_kill also needs an airborne victim.
 # multi_kill: p1 = frag count, p2 = window seconds.
-# p2 filters: weapon / ammo / key name or tag (0 = any where allowed). See awards.md.
+# p2 filters: weapon / ammo / key name or tag (0 = any where allowed).
 lag_lord|1|ping_high|every|100|60|Lag Lord|Held ping over 100 for 60 seconds
 first_blood|1|first_blood|round|0|0|First Blood|First kill of the match
 killing_spree|1|kill_streak|round|8|0|Killing Spree|8 kills without dying
