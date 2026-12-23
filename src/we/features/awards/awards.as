@@ -396,6 +396,8 @@ bool WE_Awards_CanGrant( WE_AwardClient @st, int idx, String &out token )
         return false;
     if ( weAwardLimit[idx] == WE_AWARD_LIMIT_ONCE )
         return st.lifetime[idx] <= 0;
+    if ( weAwardLimit[idx] == WE_AWARD_LIMIT_ALWAYS )
+        return true;
 
     bool calendar = false;
     if ( !WE_Awards_CurrentToken( weAwardLimit[idx], token, calendar ) )
@@ -424,7 +426,7 @@ void WE_Awards_ApplyGrant( Client @client, WE_AwardClient @st, int idx )
     int count = WE_UserAdd( steamid, key, 1 );
     st.lifetime[idx] = count;
 
-    if ( weAwardLimit[idx] != WE_AWARD_LIMIT_ONCE )
+    if ( WE_Awards_LimitUsesClaim( weAwardLimit[idx] ) )
     {
         String token;
         bool calendar = false;
@@ -524,7 +526,7 @@ bool WE_Awards_RemoveIndex( Client @client, int idx )
     if ( count < 0 )
         count = 0;
     st.lifetime[idx] = count;
-    if ( weAwardLimit[idx] != WE_AWARD_LIMIT_ONCE )
+    if ( WE_Awards_LimitUsesClaim( weAwardLimit[idx] ) )
     {
         WE_UserDelete( steamid, WE_Awards_ClaimKey( weAwardId[idx] ) );
         st.claim[idx] = "";

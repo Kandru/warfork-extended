@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "src/we/features/awards/catalog.as"
 EXAMPLE = ROOT / "configs/awards.txt.example"
 
-ALLOWED_LIMITS = {"once", "round", "session", "hour", "day", "week", "month"}
+ALLOWED_LIMITS = {"once", "always", "round", "session", "hour", "day", "week", "month"}
 TRIGGERS = {
     "kill",
     "death",

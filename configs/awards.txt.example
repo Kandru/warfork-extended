@@ -1,8 +1,9 @@
 # id|enabled|limit|title|description|rules
 # Loaded once at gametype init (server start / map change). Edit then change map.
 #
-# limit: once | round | session | hour | day | week | month
+# limit: once | always | round | session | hour | day | week | month
 #   once    = once per player for their lifetime
+#   always  = every time the rule matches
 #   round   = once per playtime round/match
 #   session = once per map session (survives reconnects)
 #   hour/day/week/month = once per UTC calendar period (week starts Monday)

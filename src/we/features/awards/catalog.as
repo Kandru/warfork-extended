@@ -23,7 +23,7 @@ const int WE_MAX_AWARDS = 64;
 const int WE_MAX_RULES = 128;
 const int WE_MAX_RULES_PER_AWARD = 4;
 const int WE_MAX_RPN = 32;
-const int WE_MAX_LINE_FIELDS = 9;
+const int WE_MAX_LINE_FIELDS = 6;
 const int WE_MAX_CATALOG_ERRORS = 24;
 const uint WE_AWARDS_THINK_MS = 500;
 const String WE_AWARDS_PATH = "warfork-extended/awards.txt";
@@ -38,6 +38,7 @@ const int WE_AWARD_LIMIT_HOUR = 3;
 const int WE_AWARD_LIMIT_DAY = 4;
 const int WE_AWARD_LIMIT_WEEK = 5;
 const int WE_AWARD_LIMIT_MONTH = 6;
+const int WE_AWARD_LIMIT_ALWAYS = 7;
 
 const int WE_AWARD_TRIGGER_MANUAL = 0;
 const int WE_AWARD_TRIGGER_KILL = 1;
@@ -174,8 +175,6 @@ int[] weAwardFacts( WE_AWARD_FACT_TOTAL );
 
 String[] weAwardLoadErrors( WE_MAX_CATALOG_ERRORS );
 int weAwardLoadErrorCount = 0;
-String[] weAwardLoadWarnings( WE_MAX_CATALOG_ERRORS );
-int weAwardLoadWarningCount = 0;
 
 String[] weAwardLineFields( WE_MAX_LINE_FIELDS );
 int weAwardLineFieldCount = 0;
@@ -355,6 +354,8 @@ int WE_Awards_LimitFromName( const String &in name )
         return WE_AWARD_LIMIT_WEEK;
     if ( s == "month" )
         return WE_AWARD_LIMIT_MONTH;
+    if ( s == "always" )
+        return WE_AWARD_LIMIT_ALWAYS;
     return -1;
 }
 
@@ -374,7 +375,14 @@ String WE_Awards_LimitName( int limit )
         return "week";
     if ( limit == WE_AWARD_LIMIT_MONTH )
         return "month";
+    if ( limit == WE_AWARD_LIMIT_ALWAYS )
+        return "always";
     return "?";
+}
+
+bool WE_Awards_LimitUsesClaim( int limit )
+{
+    return ( limit != WE_AWARD_LIMIT_ONCE && limit != WE_AWARD_LIMIT_ALWAYS );
 }
 
 int WE_Awards_TriggerFromName( const String &in name )
@@ -778,14 +786,6 @@ void WE_Awards_AddLoadError( int lineNo, const String &in msg )
         return;
     weAwardLoadErrors[weAwardLoadErrorCount] = "line " + lineNo + ": " + msg;
     weAwardLoadErrorCount++;
-}
-
-void WE_Awards_AddLoadWarning( int lineNo, const String &in msg )
-{
-    if ( weAwardLoadWarningCount >= WE_MAX_CATALOG_ERRORS )
-        return;
-    weAwardLoadWarnings[weAwardLoadWarningCount] = "line " + lineNo + ": " + msg;
-    weAwardLoadWarningCount++;
 }
 
 bool WE_Awards_EmitToken( int rule, int kind, int value )
@@ -1295,97 +1295,7 @@ bool WE_Awards_AddAward( const String &in id, int limit, const String &in title,
     return true;
 }
 
-String WE_Awards_LegacyWeaponFilter( const String &in p2 )
-{
-    if ( p2.len() == 0 || p2 == "0" )
-        return "";
-    return " where weapon=" + p2;
-}
-
-bool WE_Awards_LegacyRule( const String &in kindName, const String &in p1,
-                           const String &in p2, String &out rule, String &out err )
-{
-    rule = "";
-    err = "";
-    String kind = kindName.tolower();
-    String a = p1.len() > 0 ? p1 : "0";
-    String b = p2.len() > 0 ? p2 : "0";
-
-    if ( kind == "ping_high" )
-    {
-        rule = "tick where ping>" + a;
-        if ( b != "0" )
-            rule += " for " + b + "s";
-    }
-    else if ( kind == "victim_streak" )
-        rule = "death where death_streak>=" + a;
-    else if ( kind == "revenge" )
-        rule = "kill where revenge_streak>=" + a;
-    else if ( kind == "spec_time" )
-        rule = "tick where spectating=true for " + a + "s";
-    else if ( kind == "suicide" )
-        rule = "suicide where suicide_streak>=" + a;
-    else if ( kind == "fast_death" )
-        rule = "death where since_spawn<=" + a + "s";
-    else if ( kind == "kill_then_die" )
-        rule = "death where since_last_kill<=" + a + "s";
-    else if ( kind == "stillness" )
-        rule = "tick where still=true for " + a + "s";
-    else if ( kind == "manual" )
-        rule = "manual";
-    else if ( kind == "kill_streak" )
-        rule = "kill where kill_streak>=" + a;
-    else if ( kind == "first_blood" )
-        rule = "kill where first_blood=true";
-    else if ( kind == "alive_time" )
-        rule = "tick where alive=true for " + a + "s";
-    else if ( kind == "dmg_dealt" )
-        rule = "damage_dealt sum(damage)>=" + a + " within round" + WE_Awards_LegacyWeaponFilter( p2 );
-    else if ( kind == "dmg_taken" )
-        rule = "damage_taken sum(damage)>=" + a + " within round" + WE_Awards_LegacyWeaponFilter( p2 );
-    else if ( kind == "weapon_hit" )
-        rule = "weapon_hit count>=" + a + " within round where weapon=" + b;
-    else if ( kind == "weapon_kill" )
-        rule = "kill count>=" + a + " within round where weapon=" + b;
-    else if ( kind == "weapon_death" )
-        rule = "death count>=" + a + " within round where weapon=" + b;
-    else if ( kind == "shots" )
-        rule = "shots sum(amount)>=" + a + " within round where ammo=" + b;
-    else if ( kind == "hits" )
-        rule = "hits sum(amount)>=" + a + " within round where ammo=" + b;
-    else if ( kind == "key_press" )
-        rule = "key count>=" + a + " within round where key=" + b;
-    else if ( kind == "speed_kill" )
-    {
-        rule = "kill where speed>=" + a;
-        if ( p2.len() > 0 && p2 != "0" )
-            rule += " and weapon=" + p2;
-    }
-    else if ( kind == "frags" )
-        rule = "kill where frags>=" + a;
-    else if ( kind == "range_kill" )
-    {
-        rule = "kill where distance>=" + a;
-        if ( p2.len() > 0 && p2 != "0" )
-            rule += " and weapon=" + p2;
-    }
-    else if ( kind == "air_kill" )
-    {
-        rule = "kill where victim_airborne=true and distance>=" + a;
-        if ( p2.len() > 0 && p2 != "0" )
-            rule += " and weapon=" + p2;
-    }
-    else if ( kind == "multi_kill" )
-        rule = "kill count>=" + a + " within " + b + "s";
-    else
-    {
-        err = "unknown legacy award kind '" + kindName + "'";
-        return false;
-    }
-    return true;
-}
-
-bool WE_Awards_ParseNewLine( const String &in line, int lineNo, String &out err )
+bool WE_Awards_ParseAwardLine( const String &in line, String &out err )
 {
     err = "";
     WE_Awards_SplitLineFields( line );
@@ -1417,80 +1327,6 @@ bool WE_Awards_ParseNewLine( const String &in line, int lineNo, String &out err 
     return WE_Awards_AddAward( id, limit, title, desc, rules, err );
 }
 
-bool WE_Awards_ParseLegacyLine( const String &in line, int lineNo, String &out err )
-{
-    err = "";
-    WE_Awards_SplitLineFields( line );
-    int count = weAwardLineFieldCount;
-    if ( count != 7 && count != 8 )
-    {
-        err = "expected the new 6-field format";
-        return false;
-    }
-    String id = WE_Trim( weAwardLineFields[0] );
-    String enabled = WE_Trim( weAwardLineFields[1] );
-    if ( enabled != "1" )
-        return true;
-    if ( !WE_Awards_ValidId( id ) )
-    {
-        err = "invalid award id '" + id + "'";
-        return false;
-    }
-
-    String kindName;
-    String freq;
-    String p1;
-    String p2;
-    String title;
-    String desc;
-    if ( count == 8 )
-    {
-        kindName = WE_Trim( weAwardLineFields[2] );
-        freq = WE_Trim( weAwardLineFields[3] ).tolower();
-        p1 = WE_Trim( weAwardLineFields[4] );
-        p2 = WE_Trim( weAwardLineFields[5] );
-        title = WE_Trim( weAwardLineFields[6] );
-        desc = WE_Trim( weAwardLineFields[7] );
-    }
-    else
-    {
-        kindName = WE_Trim( weAwardLineFields[2] );
-        freq = "every";
-        p1 = WE_Trim( weAwardLineFields[3] );
-        p2 = WE_Trim( weAwardLineFields[4] );
-        title = WE_Trim( weAwardLineFields[5] );
-        desc = WE_Trim( weAwardLineFields[6] );
-    }
-
-    String limitName = freq;
-    bool warnedEvery = false;
-    if ( limitName == "" || limitName == "every" )
-    {
-        limitName = "hour";
-        WE_Awards_AddLoadWarning( lineNo, "legacy 'every' converted to 'hour'; update awards.txt" );
-        warnedEvery = true;
-    }
-    else if ( limitName == "map" )
-        limitName = "session";
-    int limit = WE_Awards_LimitFromName( limitName );
-    if ( limit < 0 )
-    {
-        err = "unknown legacy frequency '" + freq + "'";
-        return false;
-    }
-
-    String rule;
-    String ruleErr;
-    if ( !WE_Awards_LegacyRule( kindName, p1, p2, rule, ruleErr ) )
-    {
-        err = ruleErr;
-        return false;
-    }
-    if ( !warnedEvery )
-        WE_Awards_AddLoadWarning( lineNo, "legacy award format converted; update awards.txt" );
-    return WE_Awards_AddAward( id, limit, title, desc, rule, err );
-}
-
 bool WE_Awards_ParseLine( const String &in line, int lineNo )
 {
     String trimmed = WE_Trim( line );
@@ -1498,29 +1334,16 @@ bool WE_Awards_ParseLine( const String &in line, int lineNo )
         return true;
     if ( trimmed.substr( 0, 1 ) == "#" )
         return true;
-    if ( trimmed.substr( 0, 1 ) == "/" && trimmed.len() >= 2
-         && trimmed.substr( 1, 1 ) == "/" )
-        return true;
 
-    WE_Awards_SplitLineFields( line );
     String err;
-    bool ok = false;
-    if ( weAwardLineFieldCount == 6 )
-        ok = WE_Awards_ParseNewLine( line, lineNo, err );
-    else if ( weAwardLineFieldCount == 7 || weAwardLineFieldCount == 8 )
-        ok = WE_Awards_ParseLegacyLine( line, lineNo, err );
-    else
-    {
-        err = "expected 6 fields (id|enabled|limit|title|description|rules)";
-        ok = false;
-    }
-    if ( !ok )
+    if ( !WE_Awards_ParseAwardLine( line, err ) )
     {
         if ( err.len() == 0 )
             err = "invalid award definition";
         WE_Awards_AddLoadError( lineNo, err );
+        return false;
     }
-    return ok;
+    return true;
 }
 
 void WE_Awards_ClearCatalog()
@@ -1557,12 +1380,8 @@ void WE_Awards_ClearCatalog()
         weAwardRuleBucket[i] = 0;
 
     weAwardLoadErrorCount = 0;
-    weAwardLoadWarningCount = 0;
     for ( int i = 0; i < WE_MAX_CATALOG_ERRORS; i++ )
-    {
         weAwardLoadErrors[i] = "";
-        weAwardLoadWarnings[i] = "";
-    }
 }
 
 void WE_Awards_RebuildRuleBuckets()
@@ -1600,8 +1419,6 @@ void WE_Awards_Load()
     }
     WE_Awards_RebuildRuleBuckets();
 
-    for ( int i = 0; i < weAwardLoadWarningCount; i++ )
-        G_Print( "[WE] awards.txt warning: " + weAwardLoadWarnings[i] + "\n" );
     for ( int i = 0; i < weAwardLoadErrorCount; i++ )
         G_Print( "[WE] awards.txt error: " + weAwardLoadErrors[i] + "\n" );
 }
