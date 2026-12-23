@@ -17,6 +17,9 @@ GO_OUT     := $(ROOT)/dist/go
 PREFIX     ?= /opt/we-report-notify
 GO_LDFLAGS := -ldflags "-X main.version=$(VERSION) -X main.githubRepo=$(GITHUB_REPO)"
 DOCKER_USER := --user $(shell id -u 2>/dev/null):$(shell id -g 2>/dev/null)
+AS_IMAGE   ?= warfork-extended-as-test:local
+AS_RUNNER  ?=
+AS_FILTER  ?=
 
 # Image /go is root-owned; keep cache/mod under /tmp so --user can write.
 # GO_EXTRA_ENV: extra `docker -e` flags (target-specific, e.g. go-release).
@@ -93,7 +96,8 @@ TOOLS_custom       := $(TOOLS_PACK) basename dirname mkdir
 TOOLS_test-py      := $(TOOLS_DOCKER)
 TOOLS_test-go      := $(TOOLS_DOCKER)
 TOOLS_test-pk3     := $(TOOLS_PACK)
-TOOLS_test         := $(TOOLS_PACK)
+TOOLS_test-as      := $(if $(AS_RUNNER),,docker)
+TOOLS_test         := $(TOOLS_DOCKER) $(TOOLS_PACK)
 TOOLS_go           := $(TOOLS_GO)
 TOOLS_go-release   := $(TOOLS_GO)
 TOOLS_go-install   := $(TOOLS_GO) cp
@@ -110,14 +114,15 @@ endif
 .DEFAULT_GOAL := help
 
 .PHONY: help dev prod clean inject-dev inject-prod pack-dev pack-prod install-dev custom \
-	go go-release go-install test test-py test-go test-pk3
+	go go-release go-install test test-as test-py test-go test-pk3
 
 help:
 	@echo "warfork-extended $(VERSION)"
 	@echo ""
 	@echo "Targets:"
 	@echo "  make help        Show this help (default)"
-	@echo "  make test        Python + Go tests, then prod pk3 smoke (Docker)"
+	@echo "  make test        AngelScript + Python + Go tests, then prod pk3 smoke (Docker)"
+	@echo "  make test-as     API compile gate + executable AngelScript tests"
 	@echo "  make dev         Inject (debug), pack pk3, copy to WARFORK_BASEWF"
 	@echo "  make prod        Inject (prod), pack pk3 under dist/prod/"
 	@echo "  make custom CUSTOM_ROOT=<gt-repo> PK3=<out.pk3>  Thin custom-GT pk3"
@@ -132,10 +137,13 @@ help:
 	@echo "  PREFIX=$(PREFIX)  Install path for make go-install"
 	@echo "  PY_IMAGE=$(PY_IMAGE)"
 	@echo "  GO_IMAGE=$(GO_IMAGE)"
+	@echo "  AS_IMAGE=$(AS_IMAGE)  AngelScript test host image"
+	@echo "  AS_FILTER=<name>  Run matching AngelScript tests (make test-as)"
+	@echo "  AS_RUNNER=<path>  Use an existing native host instead of Docker"
 	@echo ""
 	@echo "Config: copy config.mk.example -> config.mk"
 	@echo "  WARFORK_BASEWF=$(WARFORK_BASEWF)"
-	@echo "Python and Go always run in Docker. Host needs make, sh, docker, zip, coreutils."
+	@echo "Python, Go, and the AngelScript host run in Docker. Host needs make, sh, docker, zip, coreutils."
 
 INJECT_EXTRA :=
 ifeq ($(INCLUDE_CUSTOM),1)
@@ -181,6 +189,17 @@ custom:
 		cd $(ROOT)/dist/custom && zip -r "$$abs_pk3" progs
 	@echo "Built $(PK3) (MODE=$(MODE); requires WE pk3 on server)"
 
+test-as:
+ifdef AS_RUNNER
+	python3 tests/run_as.py --runner "$(AS_RUNNER)" $(if $(AS_FILTER),--filter "$(AS_FILTER)")
+else
+	docker build --quiet -t "$(AS_IMAGE)" tests/as
+	docker run --rm $(DOCKER_USER) -e PYTHONDONTWRITEBYTECODE=1 \
+		-v "$(ROOT):$(ROOT)" -w "$(ROOT)" \
+		"$(AS_IMAGE)" python3 tests/run_as.py --runner /usr/local/bin/we-as-runner \
+		$(if $(AS_FILTER),--filter "$(AS_FILTER)")
+endif
+
 test-py:
 	$(PY_RUN) -m unittest discover -s tests -p 'test_*.py' -v
 
@@ -191,7 +210,7 @@ test-go:
 test-pk3: pack-prod
 	$(PY_RUN) tests/pk3_smoke.py $(ROOT)/dist/prod/$(PK3_NAME)
 
-test: test-py test-go test-pk3
+test: test-as test-py test-go test-pk3
 
 go:
 	@mkdir -p "$(GO_OUT)"
