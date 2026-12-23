@@ -1,9 +1,9 @@
 # warfork-extended — type `make` for help
-# Toolchains (Python, Go) run in Docker. Host: make, zip, docker, coreutils.
+# Toolchains (Python, Go) run in Docker. Host tools are checked before targets run.
 
 -include config.mk
 
-VERSION   := $(shell cat VERSION 2>/dev/null | tr -d '[:space:]')
+VERSION   := $(shell cat VERSION 2>/dev/null | tr -d '[:space:]' 2>/dev/null)
 INJECT    := scripts/inject.py
 ROOT      := $(abspath .)
 PK3_NAME  := gt_warfork_extended_$(VERSION).pk3
@@ -16,7 +16,7 @@ GO_BIN     := we-report-notify
 GO_OUT     := $(ROOT)/dist/go
 PREFIX     ?= /opt/we-report-notify
 GO_LDFLAGS := -ldflags "-X main.version=$(VERSION) -X main.githubRepo=$(GITHUB_REPO)"
-DOCKER_USER := --user $(shell id -u):$(shell id -g)
+DOCKER_USER := --user $(shell id -u 2>/dev/null):$(shell id -g 2>/dev/null)
 
 # Image /go is root-owned; keep cache/mod under /tmp so --user can write.
 # GO_EXTRA_ENV: extra `docker -e` flags (target-specific, e.g. go-release).
@@ -52,6 +52,61 @@ INCLUDE_CUSTOM ?= 0
 # make custom: required CUSTOM_ROOT + PK3; optional MODE=prod|debug
 MODE ?= prod
 
+# ---- Host preflight ---------------------------------------------------------
+# Fail before make runs any recipe when a required tool or target input is
+# missing. TOOLS_<goal> lists the host commands used by that goal and its
+# prerequisites.
+
+ifneq ($(filter dev install-dev,$(MAKECMDGOALS)),)
+ifeq ($(strip $(WARFORK_BASEWF)),)
+$(error WARFORK_BASEWF not set. Copy config.mk.example to config.mk)
+endif
+endif
+
+ifneq ($(filter custom,$(MAKECMDGOALS)),)
+ifeq ($(strip $(CUSTOM_ROOT)),)
+$(error CUSTOM_ROOT not set. Example: make custom CUSTOM_ROOT=/path/to/my-gt PK3=/path/to/gt_mygt.pk3)
+endif
+ifeq ($(strip $(PK3)),)
+$(error PK3 not set. Example: make custom CUSTOM_ROOT=/path/to/my-gt PK3=/path/to/gt_mygt.pk3)
+endif
+ifeq ($(strip $(MODE)),prod)
+else ifeq ($(strip $(MODE)),debug)
+else
+$(error MODE must be prod or debug (got: $(MODE)))
+endif
+endif
+
+TOOLS_DOCKER  := docker id
+TOOLS_PACK    := $(TOOLS_DOCKER) rm zip
+TOOLS_GO      := $(TOOLS_DOCKER) mkdir
+
+TOOLS_clean        := rm
+TOOLS_inject-dev   := $(TOOLS_DOCKER)
+TOOLS_inject-prod  := $(TOOLS_DOCKER)
+TOOLS_pack-dev     := $(TOOLS_PACK)
+TOOLS_pack-prod    := $(TOOLS_PACK)
+TOOLS_install-dev  := $(TOOLS_PACK) cp mkdir
+TOOLS_dev          := $(TOOLS_install-dev)
+TOOLS_prod         := $(TOOLS_PACK)
+TOOLS_custom       := $(TOOLS_PACK) basename dirname mkdir
+TOOLS_test-py      := $(TOOLS_DOCKER)
+TOOLS_test-go      := $(TOOLS_DOCKER)
+TOOLS_test-pk3     := $(TOOLS_PACK)
+TOOLS_test         := $(TOOLS_PACK)
+TOOLS_go           := $(TOOLS_GO)
+TOOLS_go-release   := $(TOOLS_GO)
+TOOLS_go-install   := $(TOOLS_GO) cp
+
+REQUIRED_TOOLS := $(sort cat tr $(foreach goal,$(MAKECMDGOALS),$(TOOLS_$(goal))))
+MISSING_TOOLS := $(sort $(shell for tool in $(REQUIRED_TOOLS); do \
+	command -v "$$tool" >/dev/null 2>&1 || echo "$$tool"; \
+done))
+
+ifneq ($(MISSING_TOOLS),)
+$(error Missing required host tool(s) for '$(if $(MAKECMDGOALS),$(MAKECMDGOALS),help)': $(MISSING_TOOLS). Install the missing tool(s) and retry)
+endif
+
 .DEFAULT_GOAL := help
 
 .PHONY: help dev prod clean inject-dev inject-prod pack-dev pack-prod install-dev custom \
@@ -80,7 +135,7 @@ help:
 	@echo ""
 	@echo "Config: copy config.mk.example -> config.mk"
 	@echo "  WARFORK_BASEWF=$(WARFORK_BASEWF)"
-	@echo "Python and Go always run in Docker. Host needs make, zip, docker."
+	@echo "Python and Go always run in Docker. Host needs make, sh, docker, zip, coreutils."
 
 INJECT_EXTRA :=
 ifeq ($(INCLUDE_CUSTOM),1)
@@ -107,9 +162,6 @@ pack-prod: inject-prod
 	@echo "Built dist/prod/$(PK3_NAME)"
 
 install-dev: pack-dev
-ifndef WARFORK_BASEWF
-	$(error WARFORK_BASEWF not set. Copy config.mk.example to config.mk)
-endif
 	@mkdir -p "$(WARFORK_BASEWF)"
 	@rm -f "$(WARFORK_BASEWF)"/gt_warfork_extended_*.pk3
 	cp -f "$(ROOT)/dist/debug/$(PK3_NAME)" "$(WARFORK_BASEWF)/$(PK3_NAME)"
@@ -121,13 +173,6 @@ prod: pack-prod
 
 # Thin custom gametype pk3 (depends on WE pk3 on the server for warfork-extended/* + we_*).
 custom:
-ifndef CUSTOM_ROOT
-	$(error CUSTOM_ROOT not set. Example: make custom CUSTOM_ROOT=/path/to/my-gt PK3=/path/to/gt_mygt.pk3)
-endif
-ifndef PK3
-	$(error PK3 not set. Example: make custom CUSTOM_ROOT=/path/to/my-gt PK3=/path/to/gt_mygt.pk3)
-endif
-	@case "$(MODE)" in prod|debug) ;; *) echo "MODE must be prod or debug (got: $(MODE))"; exit 1 ;; esac
 	$(PY_RUN) $(INJECT) --mode $(MODE) --root $(ROOT) \
 		--custom-root "$(CUSTOM_ROOT)" --out $(ROOT)/dist/custom
 	@mkdir -p "$$(dirname "$(PK3)")"

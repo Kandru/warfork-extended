@@ -80,7 +80,8 @@ make prod
 make dev
 ```
 
-Docker is required for the test and packaging targets. Custom gametype packaging
-and compatibility notes are in `make help` and the source comments in
-`scripts/inject/constants.py`. The custom-gametype public API is documented beside
-its implementations in `src/we/player/player_data.as` and `src/we/storage/public.as`.
+Docker and `zip` are required on the host; the Makefile verifies required tools
+before running any recipe. Custom gametype packaging and compatibility notes are
+in `make help` and the source comments in `scripts/inject/constants.py`. The
+custom-gametype public API is documented beside its implementations in
+`src/we/player/player_data.as` and `src/we/storage/public.as`.
