@@ -37,16 +37,10 @@ String WE_Pad2( int value )
     return "" + value;
 }
 
-// Human-readable UTC from unix seconds: YYYY-MM-DD HH:MM:SS
-String WE_FormatUnixUTC( uint unixSec )
+void WE_UnixDateParts( uint unixSec, int &out year, int &out month, int &out day )
 {
     int days = int( unixSec / 86400 );
-    int rem = int( unixSec % 86400 );
-    int hour = rem / 3600;
-    int minute = ( rem % 3600 ) / 60;
-    int second = rem % 60;
-
-    int year = 1970;
+    year = 1970;
     while ( true )
     {
         int diy = WE_IsLeapYear( year ) ? 366 : 365;
@@ -56,7 +50,7 @@ String WE_FormatUnixUTC( uint unixSec )
         year++;
     }
 
-    int month = 1;
+    month = 1;
     while ( month <= 12 )
     {
         int dim = WE_DaysInMonth( year, month );
@@ -65,8 +59,29 @@ String WE_FormatUnixUTC( uint unixSec )
         days -= dim;
         month++;
     }
+    day = days + 1;
+}
 
-    int day = days + 1;
+String WE_FormatUnixDate( uint unixSec )
+{
+    int year;
+    int month;
+    int day;
+    WE_UnixDateParts( unixSec, year, month, day );
+    return "" + year + "-" + WE_Pad2( month ) + "-" + WE_Pad2( day );
+}
+
+// Human-readable UTC from unix seconds: YYYY-MM-DD HH:MM:SS
+String WE_FormatUnixUTC( uint unixSec )
+{
+    int year;
+    int month;
+    int day;
+    WE_UnixDateParts( unixSec, year, month, day );
+    int rem = int( unixSec % 86400 );
+    int hour = rem / 3600;
+    int minute = ( rem % 3600 ) / 60;
+    int second = rem % 60;
     return "" + year + "-" + WE_Pad2( month ) + "-" + WE_Pad2( day )
          + " " + WE_Pad2( hour ) + ":" + WE_Pad2( minute ) + ":" + WE_Pad2( second );
 }

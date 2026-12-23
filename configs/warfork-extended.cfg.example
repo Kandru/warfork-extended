@@ -8,6 +8,9 @@ set we_enabled "1"
 // Extra G_Print on GT_* wrappers except GT_ThinkRules (dev builds)
 set we_debug "0"
 
+// Shared page size for paginated lists/tables (1-50)
+set we_pagination_page_size "10"
+
 // SteamID64 operators (17 digits, comma-separated; spaces/tabs OK).
 // Same privileges as engine: op <password>
 // Always on when we_enabled is 1 (no we_feature_* gate).
@@ -22,6 +25,19 @@ set we_feature_changeteam "1"
 set we_feature_awards "1"
 set we_awards_center_message "1"
 set we_awards_chat_message "1"
+
+// Player and global statistics (live leaderboard, per-mode ratings, overall +
+// current-month totals). Bots never own statistics. With include_bots 0,
+// kills/deaths/damage involving bots are ignored (engine rollups such as score,
+// awards, and accuracy still describe the raw match). The player minimum counts
+// distinct humans only.
+set we_feature_stats "1"
+set we_stats_min_players "2"
+set we_stats_include_bots "0"
+// Session detail/history retention in days; 0 keeps history (still bounded).
+// Overall and current-month summaries are never deleted by this setting.
+set we_stats_retention_days "30"
+
 set we_feature_report "1"
 set we_feature_welcome "1"
 

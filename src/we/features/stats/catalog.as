@@ -1,0 +1,380 @@
+// Statistics catalog: stable counter layout, runtime classes, and shared
+// formatting helpers. Counter values are primitives so summaries remain
+// additive; ratios are never persisted.
+
+const int WE_STATS_VERSION = 2;
+
+// Per-player, additive counters (seconds keep totals well inside int range).
+const int WE_STATS_SESSIONS = 0;
+const int WE_STATS_WINS = 1;
+const int WE_STATS_LOSSES = 2;
+const int WE_STATS_DRAWS = 3;
+const int WE_STATS_PLAYTIME = 4;
+const int WE_STATS_ALIVE = 5;
+const int WE_STATS_SPAWNS = 6;
+const int WE_STATS_SCORE = 7;
+const int WE_STATS_KILLS = 8;
+const int WE_STATS_DEATHS = 9;
+const int WE_STATS_SUICIDES = 10;
+const int WE_STATS_TEAM_KILLS = 11;
+const int WE_STATS_TEAM_DEATHS = 12;
+const int WE_STATS_WORLD_DEATHS = 13;
+const int WE_STATS_DAMAGE_DEALT = 14;
+const int WE_STATS_DAMAGE_TAKEN = 15;
+const int WE_STATS_TEAM_DAMAGE_DEALT = 16;
+const int WE_STATS_TEAM_DAMAGE_TAKEN = 17;
+const int WE_STATS_SELF_DAMAGE = 18;
+const int WE_STATS_SHOTS = 19;
+const int WE_STATS_HITS = 20;
+const int WE_STATS_DIRECT_HITS = 21;
+const int WE_STATS_AIR_HITS = 22;
+const int WE_STATS_ACCURACY_DAMAGE = 23;
+const int WE_STATS_HEALTH_TAKEN = 24;
+const int WE_STATS_ARMOR_TAKEN = 25;
+const int WE_STATS_AWARDS = 26;
+const int WE_STATS_BASE_COUNT = 27;
+
+const int WE_STATS_AMMO_STAT_COUNT = 5;
+const int WE_STATS_AMMO_SHOTS = 0;
+const int WE_STATS_AMMO_HITS = 1;
+const int WE_STATS_AMMO_DIRECT = 2;
+const int WE_STATS_AMMO_AIR = 3;
+const int WE_STATS_AMMO_DAMAGE = 4;
+const int WE_STATS_AMMO_BASE = WE_STATS_BASE_COUNT;
+const int WE_STATS_COUNT = WE_STATS_BASE_COUNT + AMMO_TOTAL * WE_STATS_AMMO_STAT_COUNT;
+
+// Results are stored as small codes so history and summaries share one format.
+const int WE_STATS_RESULT_NONE = 0;
+const int WE_STATS_RESULT_LOSS = 1;
+const int WE_STATS_RESULT_WIN = 2;
+const int WE_STATS_RESULT_DRAW = 3;
+
+const int WE_STATS_RATING_START = 1500;
+const int WE_STATS_RD_START = 350;
+const int WE_STATS_RD_MIN = 60;
+const int WE_STATS_MAX_HISTORY = 64;
+
+const String WE_STATS_SCOPE_ALL = "all";
+const String WE_STATS_SCOPE_MONTH = "month";
+const String WE_STATS_PREFIX = "warfork-extended/stats/";
+const String WE_STATS_INDEX_PATH = "warfork-extended/stats/index.txt";
+const String WE_STATS_INDEX_LOCK = "stats_index";
+
+class WE_StatsSummary
+{
+    String steamid;
+    String name;
+    String mode;
+    String scope;
+    String period;
+    uint updated;
+    int rating;
+    int rd;
+    int rated;
+    int[] counters;
+
+    WE_StatsSummary()
+    {
+        this.steamid = "";
+        this.name = "";
+        this.mode = "";
+        this.scope = "";
+        this.period = "";
+        this.updated = 0;
+        this.rating = WE_STATS_RATING_START;
+        this.rd = WE_STATS_RD_START;
+        this.rated = 0;
+        this.counters.resize( WE_STATS_COUNT );
+        for ( int i = 0; i < WE_STATS_COUNT; i++ )
+            this.counters[i] = 0;
+    }
+};
+
+class WE_StatsParticipant
+{
+    String steamid;
+    String name;
+    int playerNum;
+    int team;
+    bool playing;
+    bool connected;
+    bool syncReady;
+    int playMs;
+    int aliveMs;
+    int lastScore;
+    int lastHealthTaken;
+    int lastArmorTaken;
+    int lastAwards;
+    int[] lastAmmo;
+    int result;
+    int actualMilli;
+    float fracDealt;
+    float fracTaken;
+    float fracTeamDealt;
+    float fracTeamTaken;
+    float fracSelf;
+    int[] counters;
+
+    WE_StatsParticipant()
+    {
+        this.steamid = "";
+        this.name = "";
+        this.playerNum = -1;
+        this.team = TEAM_SPECTATOR;
+        this.playing = false;
+        this.connected = false;
+        this.syncReady = false;
+        this.playMs = 0;
+        this.aliveMs = 0;
+        this.lastScore = 0;
+        this.lastHealthTaken = 0;
+        this.lastArmorTaken = 0;
+        this.lastAwards = 0;
+        this.lastAmmo.resize( AMMO_TOTAL * WE_STATS_AMMO_STAT_COUNT );
+        for ( int i = 0; i < AMMO_TOTAL * WE_STATS_AMMO_STAT_COUNT; i++ )
+            this.lastAmmo[i] = 0;
+        this.result = WE_STATS_RESULT_NONE;
+        this.actualMilli = 500;
+        this.fracDealt = 0.0f;
+        this.fracTaken = 0.0f;
+        this.fracTeamDealt = 0.0f;
+        this.fracTeamTaken = 0.0f;
+        this.fracSelf = 0.0f;
+        this.counters.resize( WE_STATS_COUNT );
+        for ( int i = 0; i < WE_STATS_COUNT; i++ )
+            this.counters[i] = 0;
+    }
+};
+
+class WE_StatsSession
+{
+    bool active;
+    bool eligible;
+    bool completed;
+    bool teamBased;
+    bool race;
+    bool inverseScore;
+    String id;
+    String mode;
+    String period;
+    String map;
+    uint startUnix;
+    uint endUnix;
+    uint startLevelTime;
+    uint lastThink;
+    uint nextSync;
+    array<WE_StatsParticipant@> participants;
+
+    WE_StatsSession()
+    {
+        this.active = false;
+        this.eligible = false;
+        this.completed = false;
+        this.teamBased = false;
+        this.race = false;
+        this.inverseScore = false;
+        this.id = "";
+        this.mode = "";
+        this.period = "";
+        this.map = "";
+        this.startUnix = 0;
+        this.endUnix = 0;
+        this.startLevelTime = 0;
+        this.lastThink = 0;
+        this.nextSync = 0;
+    }
+};
+
+// Active capture session (declared before aggregate/query modules use it).
+WE_StatsSession@ weStatsSession = null;
+
+class WE_StatsRow
+{
+    String steamid;
+    String name;
+    String mode;
+    String scope;
+    uint lastSeen;
+    int rating;
+    int rd;
+    int rated;
+    bool live;
+    bool hasSummary;
+    int[] counters;
+
+    WE_StatsRow()
+    {
+        this.steamid = "";
+        this.name = "";
+        this.mode = "";
+        this.scope = "";
+        this.lastSeen = 0;
+        this.rating = WE_STATS_RATING_START;
+        this.rd = WE_STATS_RD_START;
+        this.rated = 0;
+        this.live = false;
+        this.hasSummary = false;
+        this.counters.resize( WE_STATS_COUNT );
+        for ( int i = 0; i < WE_STATS_COUNT; i++ )
+            this.counters[i] = 0;
+    }
+};
+
+class WE_StatsHistory
+{
+    String sessionId;
+    String mode;
+    String map;
+    String period;
+    uint endUnix;
+    int result;
+    int[] counters;
+
+    WE_StatsHistory()
+    {
+        this.sessionId = "";
+        this.mode = "";
+        this.map = "";
+        this.period = "";
+        this.endUnix = 0;
+        this.result = WE_STATS_RESULT_NONE;
+        this.counters.resize( WE_STATS_COUNT );
+        for ( int i = 0; i < WE_STATS_COUNT; i++ )
+            this.counters[i] = 0;
+    }
+};
+
+int WE_Stats_Clamp( int value, int low, int high )
+{
+    if ( value < low )
+        return low;
+    if ( value > high )
+        return high;
+    return value;
+}
+
+String WE_Stats_ResultLabel( int result )
+{
+    if ( result == WE_STATS_RESULT_WIN )
+        return "Win";
+    if ( result == WE_STATS_RESULT_LOSS )
+        return "Loss";
+    if ( result == WE_STATS_RESULT_DRAW )
+        return "Draw";
+    return "-";
+}
+
+String WE_Stats_ModeKey()
+{
+    if ( gametype.isTutorial )
+        return "";
+    String mode = WE_SanitizeKey( gametype.name.tolower() );
+    if ( mode.len() == 0 )
+        return "unknown";
+    return mode;
+}
+
+String WE_Stats_MapName()
+{
+    Cvar mapVar( "mapname", "", 0 );
+    String name = WE_SanitizeField( WE_StripColors( mapVar.string ) );
+    if ( name.len() == 0 )
+        return "unknown";
+    return name;
+}
+
+String WE_Stats_CurrentPeriod()
+{
+    int year;
+    int month;
+    int day;
+    WE_UnixDateParts( WE_UnixSeconds(), year, month, day );
+    return "" + year + "-" + WE_Pad2( month );
+}
+
+String WE_Stats_ScopeLabel( const String &in scope )
+{
+    if ( scope == WE_STATS_SCOPE_ALL )
+        return "Overall";
+    return "Month " + WE_Stats_CurrentPeriod();
+}
+
+String WE_Stats_AmmoLabel( int ammo )
+{
+    switch ( ammo )
+    {
+    case AMMO_GUNBLADE: return "Gunblade";
+    case AMMO_BULLETS: return "Machinegun";
+    case AMMO_SHELLS: return "Riotgun";
+    case AMMO_GRENADES: return "Grenades";
+    case AMMO_ROCKETS: return "Rockets";
+    case AMMO_PLASMA: return "Plasma";
+    case AMMO_LASERS: return "Lasers";
+    case AMMO_BOLTS: return "Electrobolt";
+    case AMMO_INSTAS: return "Instagun";
+    case AMMO_WEAK_GUNBLADE: return "Weak gunblade";
+    case AMMO_WEAK_BULLETS: return "Weak bullets";
+    case AMMO_WEAK_SHELLS: return "Weak shells";
+    case AMMO_WEAK_GRENADES: return "Weak grenades";
+    case AMMO_WEAK_ROCKETS: return "Weak rockets";
+    case AMMO_WEAK_PLASMA: return "Weak plasma";
+    case AMMO_WEAK_LASERS: return "Weak lasers";
+    case AMMO_WEAK_BOLTS: return "Weak bolts";
+    case AMMO_WEAK_INSTAS: return "Weak instas";
+    }
+    return "Ammo " + ammo;
+}
+
+String WE_Stats_FmtTwoDecimals( int numerator, int denominator )
+{
+    if ( denominator <= 0 )
+        return "0.00";
+    bool negative = numerator < 0;
+    if ( negative )
+        numerator = -numerator;
+    int scaled = ( numerator * 100 ) / denominator;
+    String text = "" + ( scaled / 100 ) + "." + WE_Pad2( scaled % 100 );
+    if ( negative )
+        return "-" + text;
+    return text;
+}
+
+String WE_Stats_FmtPercent( int numerator, int denominator )
+{
+    if ( denominator <= 0 )
+        return "0%";
+    int pct = ( numerator * 100 ) / denominator;
+    return "" + pct + "%";
+}
+
+String WE_Stats_FmtDuration( int seconds )
+{
+    if ( seconds < 0 )
+        seconds = 0;
+    int hours = seconds / 3600;
+    int minutes = ( seconds % 3600 ) / 60;
+    if ( hours > 0 )
+        return "" + hours + "h " + minutes + "m";
+    if ( minutes > 0 )
+        return "" + minutes + "m " + ( seconds % 60 ) + "s";
+    return "" + ( seconds % 60 ) + "s";
+}
+
+String WE_Stats_PlayerLabel( const String &in name, const String &in steamid )
+{
+    String label = WE_StripColors( name );
+    if ( label.len() == 0 )
+        label = "(unknown)";
+    if ( steamid.len() == 0 )
+        return label;
+    return label + " (" + steamid + ")";
+}
+
+int WE_Stats_AmmoCounter( int ammo, int field )
+{
+    if ( ammo < 0 || ammo >= AMMO_TOTAL )
+        return -1;
+    if ( field < 0 || field >= WE_STATS_AMMO_STAT_COUNT )
+        return -1;
+    return WE_STATS_AMMO_BASE + ammo * WE_STATS_AMMO_STAT_COUNT + field;
+}

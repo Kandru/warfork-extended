@@ -10,6 +10,8 @@ void WE_Init()
     WE_BanList_Register();
     WE_Awards_Register();
     WE_Awards_RegisterCmds();
+    WE_Stats_Register();
+    WE_Stats_RegisterCmds();
     WE_Report_Register();
     WE_Welcome_Register();
     WE_OpAnnounce_Register();
@@ -27,5 +29,6 @@ void WE_Init_After()
     WE_Users_Init();
     WE_BanList_Init();
     WE_Awards_Init();
+    WE_Stats_Init();
     G_Print( WE_MSG_INIT_PREFIX + WE_VERSION + WE_MSG_INIT_SUFFIX );
 }
