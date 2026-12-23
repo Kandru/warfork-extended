@@ -207,10 +207,10 @@ storage if the notifier is running.
 
 ## Development and build
 
-Python and Go toolchains run in Docker through the Makefile, so a local Python
-or Go installation is not required. On the host you need `make`, a POSIX shell,
-Docker (with the daemon running), `zip`, and standard coreutils. The Makefile
-checks required host tools before running recipes.
+Python, Go, and AngelScript test toolchains run in Docker through the Makefile,
+so no local Python, Go, or C++ installation is required. On the host you need
+`make`, a POSIX shell, Docker (with the daemon running), `zip`, and standard
+coreutils. The Makefile checks required host tools before running recipes.
 
 `make dev` and `make install-dev` also need the path to your local Warfork
 server's `basewf` directory. Copy the example configuration and set it:
@@ -226,7 +226,8 @@ release package, and `make dev` to build and install a debug package locally.
 | Target | What it does | Output or destination |
 |--------|--------------|-----------------------|
 | `make help` | Show targets, options, and configuration help. This is the default target. | Console output |
-| `make test` | Run Python tests, Go tests and vet, then the production package smoke test. | Test results; also builds `dist/prod/gt_warfork_extended_<version>.pk3` |
+| `make test` | Run the AngelScript API compile gate and suites, Python tool tests, Go tests and vet, then the production package smoke test. | Test results; also builds `dist/prod/gt_warfork_extended_<version>.pk3` |
+| `make test-as` | Compile injected scripts against `AS_API/v2` and run executable AngelScript suites against the deterministic fake engine. | Test results |
 | `make test-py` | Run the Python unit test suite in Docker. | Test results |
 | `make test-go` | Run `go test ./...` and `go vet ./...` for the report notifier in Docker. | Test results |
 | `make test-pk3` | Build the production package and run its smoke test. | `dist/prod/gt_warfork_extended_<version>.pk3` |
@@ -255,6 +256,9 @@ Options can be passed on the command line:
 | `PREFIX` | `/opt/we-report-notify` | Install directory for `go-install`. |
 | `PY_IMAGE` | `python:3.12-alpine` | Docker image used for Python targets. |
 | `GO_IMAGE` | `golang:1.22-alpine` | Docker image used for Go targets. |
+| `AS_IMAGE` | `warfork-extended-as-test:local` | Local image built for the AngelScript test host. |
+| `AS_FILTER` | Empty | Run only AngelScript tests whose name contains this text. |
+| `AS_RUNNER` | Empty | Use an existing native `we-as-runner` binary instead of Docker. |
 
 Custom gametypes can use the public APIs documented in
 [`src/we/player/player_data.as`](src/we/player/player_data.as) and
@@ -263,6 +267,7 @@ listed by `make help`; engine hook definitions, script-path limits, and module
 order are documented in
 [`scripts/inject/constants.py`](scripts/inject/constants.py).
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for contribution guidelines, and
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for contribution guidelines,
+[`tests/as/README.md`](tests/as/README.md) for the AngelScript test harness, and
 [`SECURITY.md`](SECURITY.md) for vulnerability reporting. Warfork Extended is
 licensed under [GPL-3.0](LICENSE).
