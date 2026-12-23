@@ -3,7 +3,7 @@
 // and finalization folds the same counters once into those summaries.
 
 WE_StatsRow@ WE_Stats_EnsureRow( array<WE_StatsRow@> @rows, const String &in steamid,
-    const String &in name, const String &in mode, const String &in scope, uint now )
+    const String &in name, uint now )
 {
     WE_StatsRow@ row = WE_Stats_FindRow( rows, steamid );
     if ( @row != null )
@@ -11,8 +11,6 @@ WE_StatsRow@ WE_Stats_EnsureRow( array<WE_StatsRow@> @rows, const String &in ste
     @row = WE_StatsRow();
     row.steamid = steamid;
     row.name = WE_SanitizeField( WE_StripColors( name ) );
-    row.mode = mode;
-    row.scope = scope;
     row.lastSeen = now;
     rows.insertLast( @row );
     return row;
@@ -25,8 +23,6 @@ WE_StatsRow@ WE_Stats_RowFromSummary( WE_StatsSummary @s, uint now )
     WE_StatsRow@ row = WE_StatsRow();
     row.steamid = s.steamid;
     row.name = s.name;
-    row.mode = s.mode;
-    row.scope = s.scope;
     row.lastSeen = s.updated;
     row.rating = s.rating;
     row.rd = WE_Stats_DecayedRd( s.rd, s.updated, now );
@@ -97,7 +93,7 @@ void WE_Stats_BuildRows( const String &in mode, const String &in scope,
         WE_StatsParticipant@ p = session.participants[i];
         if ( @p == null || !WE_Stats_IsCountable( p ) )
             continue;
-        WE_Stats_EnsureRow( rows, p.steamid, p.name, mode, scope, now );
+        WE_Stats_EnsureRow( rows, p.steamid, p.name, now );
     }
 
     WE_Stats_ComputeOutcomes( session, true );
@@ -147,7 +143,7 @@ void WE_Stats_FoldScope( WE_StatsSession @session, const String &in scope )
              || existing.period == period ) )
             @row = WE_Stats_RowFromSummary( existing, now );
         if ( @row == null )
-            @row = WE_Stats_EnsureRow( rows, p.steamid, p.name, session.mode, scope, now );
+            @row = WE_Stats_EnsureRow( rows, p.steamid, p.name, now );
         else
             rows.insertLast( @row );
     }

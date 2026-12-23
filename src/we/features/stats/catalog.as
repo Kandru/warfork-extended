@@ -189,7 +189,6 @@ class WE_StatsSession
     String mode;
     String period;
     String map;
-    uint startUnix;
     uint endUnix;
     uint startLevelTime;
     uint lastThink;
@@ -208,7 +207,6 @@ class WE_StatsSession
         this.mode = "";
         this.period = "";
         this.map = "";
-        this.startUnix = 0;
         this.endUnix = 0;
         this.startLevelTime = 0;
         this.lastThink = 0;
@@ -223,8 +221,6 @@ class WE_StatsRow
 {
     String steamid;
     String name;
-    String mode;
-    String scope;
     uint lastSeen;
     int rating;
     int rd;
@@ -236,8 +232,6 @@ class WE_StatsRow
     {
         this.steamid = "";
         this.name = "";
-        this.mode = "";
-        this.scope = "";
         this.lastSeen = 0;
         this.rating = WE_STATS_RATING_START;
         this.rd = WE_STATS_RD_START;

@@ -292,7 +292,6 @@ void WE_Stats_StartSession()
     session.mode = mode;
     session.period = WE_Stats_CurrentPeriod();
     session.map = WE_Stats_MapName();
-    session.startUnix = stamp;
     session.startLevelTime = levelTime;
     session.lastThink = levelTime;
     session.nextSync = levelTime;
