@@ -11,16 +11,20 @@ void WE_Awards_AddCatalogTable( WE_Reply @reply )
         return;
     }
 
-    reply.TableHeader6( "#Id", "Title", "Kind", "Freq", "P1", "P2" );
+    reply.TableHeader4( "#Id", "Award", "Limit", "Description" );
     for ( int i = 0; i < weAwardCount; i++ )
     {
         reply.TableAddRow();
         reply.TableSet( 0, weAwardId[i] );
         reply.TableSet( 1, weAwardTitle[i] );
-        reply.TableSet( 2, WE_Awards_KindName( weAwardKind[i] ) );
-        reply.TableSet( 3, WE_Awards_FreqName( weAwardFreq[i] ) );
-        reply.TableSet( 4, "" + weAwardP1[i] );
-        reply.TableSet( 5, WE_Awards_P2Label( weAwardKind[i], weAwardP2[i] ) );
+        reply.TableSet( 2, WE_Awards_LimitName( weAwardLimit[i] ) );
+        reply.TableSet( 3, weAwardDesc[i] );
+    }
+    if ( weAwardLoadErrorCount > 0 )
+    {
+        reply.FlushTable();
+        reply.AddLine( S_COLOR_YELLOW + "Catalog issues: " + weAwardLoadErrorCount
+                       + " (see server log)." );
     }
 }
 
@@ -45,7 +49,6 @@ bool WE_Cmd_Awards( Client @client, const String &argsString, int argc )
     }
 
     String data;
-    const uint prefixLen = WE_AWARD_KEY_PREFIX.len();
     String[] titles( WE_MAX_AWARDS );
     String[] descs( WE_MAX_AWARDS );
     int[] counts( WE_MAX_AWARDS );
@@ -63,16 +66,25 @@ bool WE_Cmd_Awards( Client @client, const String &argsString, int argc )
             String value;
             if ( !WE_SplitKeyValue( line, key, value ) )
                 continue;
-            if ( key.len() < prefixLen || key.substr( 0, prefixLen ) != WE_AWARD_KEY_PREFIX )
-                continue;
             if ( value.len() == 0 || !value.isNumerical() || value.toInt() <= 0 )
+                continue;
+
+            int idx = -1;
+            for ( int i = 0; i < weAwardCount; i++ )
+            {
+                if ( key == WE_Awards_Key( weAwardId[i] ) )
+                {
+                    idx = i;
+                    break;
+                }
+            }
+            if ( idx < 0 )
                 continue;
             if ( found >= WE_MAX_AWARDS )
                 break;
 
-            String id = key.substr( prefixLen, key.len() - prefixLen );
-            titles[found] = WE_Awards_TitleForId( id );
-            descs[found] = WE_Awards_DescForId( id );
+            titles[found] = weAwardTitle[idx];
+            descs[found] = weAwardDesc[idx];
             counts[found] = value.toInt();
             found++;
         }
@@ -86,7 +98,7 @@ bool WE_Cmd_Awards( Client @client, const String &argsString, int argc )
         return true;
     }
 
-    // Sort high to low by count.
+    // Sort high to low by lifetime count.
     for ( int i = 0; i < found - 1; i++ )
     {
         for ( int j = 0; j < found - 1 - i; j++ )

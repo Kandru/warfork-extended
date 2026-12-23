@@ -1,104 +1,441 @@
-// Awards runtime — trigger evaluation, session state, grants, and display.
-// Catalog constants and parsing live in catalog.as; player counters use the
-// shared storage API. Public view stays in public.as, admin commands in admin.
+// Awards runtime — fact collection, composable rule evaluation, period claims,
+// grants, and display. Catalog definitions/compilation live in catalog.as;
+// player counters use the shared storage API.
 
 class WE_AwardClient
 {
+    bool loaded;
     int lastKiller;
     int deathStreak;
     int suicideStreak;
     int killStreak;
-    int fragCount;
-    uint specSince;
+    int killsLife;
+    int killsSinceDamage;
+    int damageTakenLife;
+    int damageDealtLife;
+    int fragsRound;
+    int killsSession;
+    int deathsSession;
+    int damageDealtSession;
     uint spawnTime;
+    bool hasSpawn;
     uint lastKillTime;
+    bool hasLastKill;
     float stillX;
     float stillY;
     float stillZ;
-    uint stillSince;
-    uint[] pingSince;
-    uint pingArmedMask;
-    uint aliveDoneMask;
+    bool stillInit;
+    bool stillFlag;
     uint lastPressedKeys;
-    int[] accum;      // per-award counters (dmg, hits, keys, weapon kills, …)
-    uint[] windowUntil; // multi_kill: levelTime when the current window ends; 0 = none
-    int[] statsBase;  // accuracy baseline; -1 = unset
-    bool statsReady;
+    bool statsInit;
+    int[] statsShotsBase;
+    int[] statsHitsBase;
+
+    int[] lifetime;
+    String[] claim;
+
+    int[] aggCount;
+    int[] aggSum;
+    uint[] aggWindowStart;
+    bool[] aggWindowActive;
+    uint[] holdStart;
+    bool[] holdActive;
 
     WE_AwardClient()
     {
-        this.pingSince.resize( WE_MAX_AWARDS );
-        this.accum.resize( WE_MAX_AWARDS );
-        this.windowUntil.resize( WE_MAX_AWARDS );
-        this.statsBase.resize( WE_MAX_AWARDS );
+        this.statsShotsBase.resize( AMMO_TOTAL );
+        this.statsHitsBase.resize( AMMO_TOTAL );
+        this.lifetime.resize( WE_MAX_AWARDS );
+        this.claim.resize( WE_MAX_AWARDS );
+        this.aggCount.resize( WE_MAX_RULES );
+        this.aggSum.resize( WE_MAX_RULES );
+        this.aggWindowStart.resize( WE_MAX_RULES );
+        this.aggWindowActive.resize( WE_MAX_RULES );
+        this.holdStart.resize( WE_MAX_RULES );
+        this.holdActive.resize( WE_MAX_RULES );
         this.Clear();
+    }
+
+    void ClearLife()
+    {
+        this.killsLife = 0;
+        this.killsSinceDamage = 0;
+        this.damageTakenLife = 0;
+        this.damageDealtLife = 0;
+        this.stillInit = false;
+        this.stillFlag = false;
+        for ( int r = 0; r < WE_MAX_RULES; r++ )
+        {
+            this.holdStart[r] = 0;
+            this.holdActive[r] = false;
+            if ( weAwardRuleAggScope[r] == WE_AWARD_SCOPE_LIFE )
+            {
+                this.aggCount[r] = 0;
+                this.aggSum[r] = 0;
+                this.aggWindowStart[r] = 0;
+                this.aggWindowActive[r] = false;
+            }
+        }
+    }
+
+    void ClearRound()
+    {
+        this.lastKiller = -1;
+        this.deathStreak = 0;
+        this.suicideStreak = 0;
+        this.killStreak = 0;
+        this.fragsRound = 0;
+        this.killsLife = 0;
+        this.killsSinceDamage = 0;
+        this.damageTakenLife = 0;
+        this.damageDealtLife = 0;
+        this.spawnTime = 0;
+        this.hasSpawn = false;
+        this.lastKillTime = 0;
+        this.hasLastKill = false;
+        this.stillInit = false;
+        this.stillFlag = false;
+        this.lastPressedKeys = 0;
+        this.statsInit = false;
+        for ( int r = 0; r < WE_MAX_RULES; r++ )
+        {
+            this.holdStart[r] = 0;
+            this.holdActive[r] = false;
+            if ( weAwardRuleAggScope[r] == WE_AWARD_SCOPE_LIFE
+                 || weAwardRuleAggScope[r] == WE_AWARD_SCOPE_ROUND
+                 || weAwardRuleAggScope[r] == WE_AWARD_SCOPE_DURATION )
+            {
+                this.aggCount[r] = 0;
+                this.aggSum[r] = 0;
+                this.aggWindowStart[r] = 0;
+                this.aggWindowActive[r] = false;
+            }
+        }
+    }
+
+    void ResetHolds()
+    {
+        for ( int r = 0; r < WE_MAX_RULES; r++ )
+        {
+            this.holdStart[r] = 0;
+            this.holdActive[r] = false;
+        }
     }
 
     void Clear()
     {
+        this.loaded = false;
         this.lastKiller = -1;
         this.deathStreak = 0;
         this.suicideStreak = 0;
         this.killStreak = 0;
-        this.fragCount = 0;
-        this.specSince = 0;
+        this.killsLife = 0;
+        this.killsSinceDamage = 0;
+        this.damageTakenLife = 0;
+        this.damageDealtLife = 0;
+        this.fragsRound = 0;
+        this.killsSession = 0;
+        this.deathsSession = 0;
+        this.damageDealtSession = 0;
         this.spawnTime = 0;
+        this.hasSpawn = false;
         this.lastKillTime = 0;
+        this.hasLastKill = false;
         this.stillX = 0;
         this.stillY = 0;
         this.stillZ = 0;
-        this.stillSince = 0;
-        this.pingArmedMask = 0xffffffff;
-        this.aliveDoneMask = 0;
+        this.stillInit = false;
+        this.stillFlag = false;
         this.lastPressedKeys = 0;
-        this.statsReady = false;
+        this.statsInit = false;
+        for ( int i = 0; i < AMMO_TOTAL; i++ )
+        {
+            this.statsShotsBase[i] = 0;
+            this.statsHitsBase[i] = 0;
+        }
         for ( int i = 0; i < WE_MAX_AWARDS; i++ )
         {
-            this.pingSince[i] = 0;
-            this.accum[i] = 0;
-            this.windowUntil[i] = 0;
-            this.statsBase[i] = -1;
+            this.lifetime[i] = 0;
+            this.claim[i] = "";
         }
-    }
-
-    void ResetPlaytimeCounters()
-    {
-        this.fragCount = 0;
-        this.killStreak = 0;
-        this.deathStreak = 0;
-        this.suicideStreak = 0;
-        this.lastKiller = -1;
-        this.lastPressedKeys = 0;
-        this.statsReady = false;
-        for ( int i = 0; i < WE_MAX_AWARDS; i++ )
+        for ( int i = 0; i < WE_MAX_RULES; i++ )
         {
-            this.accum[i] = 0;
-            this.windowUntil[i] = 0;
-            this.statsBase[i] = -1;
+            this.aggCount[i] = 0;
+            this.aggSum[i] = 0;
+            this.aggWindowStart[i] = 0;
+            this.aggWindowActive[i] = false;
+            this.holdStart[i] = 0;
+            this.holdActive[i] = false;
         }
     }
-}
+};
 
 WE_AwardClient[] weAwardClients( maxClients );
 
+String weAwardsRoundToken = "r:0";
+String weAwardsSessionToken = "s:0";
+uint weAwardsRoundSeq = 0;
+uint weAwardsNextThink = 0;
+bool weAwardsFirstBloodTaken = false;
 
-void WE_Awards_GrantIndex( Client @client, int index )
+String[] weAwardsCalendarToken( WE_AWARD_LIMIT_MONTH + 1 );
+bool weAwardsCalendarValid = false;
+uint weAwardsCalendarSecond = 0;
+
+const int WE_AWARD_TIME_NONE = 2147483647;
+
+void WE_Awards_ResetFacts()
+{
+    for ( int i = 0; i < WE_AWARD_FACT_TOTAL; i++ )
+        weAwardFacts[i] = 0;
+}
+
+int WE_Awards_ElapsedMs( bool valid, uint start )
+{
+    if ( !valid || levelTime < start )
+        return WE_AWARD_TIME_NONE;
+    uint delta = levelTime - start;
+    if ( delta >= uint( WE_AWARD_TIME_NONE ) )
+        return WE_AWARD_TIME_NONE;
+    return int( delta );
+}
+
+void WE_Awards_FillCommonFacts( Client @client, WE_AwardClient @st )
+{
+    weAwardFacts[WE_AWARD_FACT_WEAPON] = client.weapon;
+    weAwardFacts[WE_AWARD_FACT_AMMO] = WE_Awards_AmmoForWeapon( client.weapon );
+    weAwardFacts[WE_AWARD_FACT_KILL_STREAK] = st.killStreak;
+    weAwardFacts[WE_AWARD_FACT_DEATH_STREAK] = st.deathStreak;
+    weAwardFacts[WE_AWARD_FACT_SUICIDE_STREAK] = st.suicideStreak;
+    weAwardFacts[WE_AWARD_FACT_FRAGS] = st.fragsRound;
+    weAwardFacts[WE_AWARD_FACT_KILLS_LIFE] = st.killsLife;
+    weAwardFacts[WE_AWARD_FACT_KILLS_SINCE_DAMAGE] = st.killsSinceDamage;
+    weAwardFacts[WE_AWARD_FACT_DAMAGE_TAKEN_LIFE] = st.damageTakenLife;
+    weAwardFacts[WE_AWARD_FACT_DAMAGE_DEALT_LIFE] = st.damageDealtLife;
+    weAwardFacts[WE_AWARD_FACT_DAMAGE_DEALT_SESSION] = st.damageDealtSession;
+    weAwardFacts[WE_AWARD_FACT_KILLS_SESSION] = st.killsSession;
+    weAwardFacts[WE_AWARD_FACT_DEATHS_SESSION] = st.deathsSession;
+    weAwardFacts[WE_AWARD_FACT_SINCE_SPAWN] = WE_Awards_ElapsedMs( st.hasSpawn, st.spawnTime );
+    weAwardFacts[WE_AWARD_FACT_SINCE_LAST_KILL] = WE_Awards_ElapsedMs( st.hasLastKill, st.lastKillTime );
+    weAwardFacts[WE_AWARD_FACT_PING] = client.ping;
+    weAwardFacts[WE_AWARD_FACT_STILL] = st.stillFlag ? 1 : 0;
+
+    Entity @ent = @client.getEnt();
+    bool spectating = false;
+    bool alive = false;
+    if ( @ent != null )
+    {
+        spectating = ( ent.team == TEAM_SPECTATOR );
+        alive = ( !spectating && !ent.isGhosting() && ent.health > 0 );
+    }
+    weAwardFacts[WE_AWARD_FACT_SPECTATING] = spectating ? 1 : 0;
+    weAwardFacts[WE_AWARD_FACT_ALIVE] = alive ? 1 : 0;
+}
+
+void WE_Awards_BeginEvent( Client @client, WE_AwardClient @st )
+{
+    WE_Awards_ResetFacts();
+    WE_Awards_FillCommonFacts( client, st );
+}
+
+void WE_Awards_EnsureLoaded( Client @client, WE_AwardClient @st )
+{
+    if ( st.loaded )
+        return;
+    st.loaded = true;
+    for ( int i = 0; i < WE_MAX_AWARDS; i++ )
+    {
+        st.lifetime[i] = 0;
+        st.claim[i] = "";
+    }
+
+    String steamid = WE_SteamId( client );
+    if ( steamid.len() == 0 )
+        return;
+
+    String data;
+    if ( !WE_UserLoad( steamid, data ) )
+        return;
+
+    const uint prefixLen = WE_AWARD_KEY_PREFIX.len();
+    const uint claimPrefixLen = WE_AWARD_CLAIM_KEY_PREFIX.len();
+    String line;
+    uint pos = 0;
+    while ( WE_NextLine( data, pos, line, pos ) )
+    {
+        if ( line.len() == 0 )
+            continue;
+        String key;
+        String value;
+        if ( !WE_SplitKeyValue( line, key, value ) )
+            continue;
+
+        if ( key.len() > claimPrefixLen
+             && key.substr( 0, claimPrefixLen ) == WE_AWARD_CLAIM_KEY_PREFIX )
+        {
+            String id = key.substr( claimPrefixLen, key.len() - claimPrefixLen );
+            int idx = WE_Awards_FindIndex( id );
+            if ( idx >= 0 )
+                st.claim[idx] = value;
+            continue;
+        }
+
+        if ( key.len() <= prefixLen || key.substr( 0, prefixLen ) != WE_AWARD_KEY_PREFIX )
+            continue;
+        String rest = key.substr( prefixLen, key.len() - prefixLen );
+        int idx = WE_Awards_FindIndex( rest );
+        if ( idx >= 0 && value.len() > 0 && value.isNumerical() && value.toInt() > 0 )
+            st.lifetime[idx] = value.toInt();
+    }
+}
+
+int WE_Awards_YearMonth( uint unixSec )
+{
+    int days = int( unixSec / 86400 );
+    int year = 1970;
+    while ( true )
+    {
+        int diy = WE_IsLeapYear( year ) ? 366 : 365;
+        if ( days < diy )
+            break;
+        days -= diy;
+        year++;
+    }
+    int month = 1;
+    while ( month <= 12 )
+    {
+        int dim = WE_DaysInMonth( year, month );
+        if ( days < dim )
+            break;
+        days -= dim;
+        month++;
+    }
+    return year * 12 + month;
+}
+
+void WE_Awards_RefreshCalendarTokens()
+{
+    uint now = WE_UnixSeconds();
+    if ( weAwardsCalendarValid && now == weAwardsCalendarSecond )
+        return;
+    weAwardsCalendarValid = true;
+    weAwardsCalendarSecond = now;
+    uint days = now / 86400;
+    weAwardsCalendarToken[WE_AWARD_LIMIT_HOUR] = "h:" + ( now / 3600 );
+    weAwardsCalendarToken[WE_AWARD_LIMIT_DAY] = "d:" + days;
+    // 1970-01-01 was Thursday; Monday-start weeks begin at day -3.
+    weAwardsCalendarToken[WE_AWARD_LIMIT_WEEK] = "w:" + ( ( days + 3 ) / 7 );
+    weAwardsCalendarToken[WE_AWARD_LIMIT_MONTH] = "m:" + WE_Awards_YearMonth( now );
+}
+
+bool WE_Awards_CurrentToken( int limit, String &out token, bool &out calendar )
+{
+    token = "";
+    calendar = false;
+    if ( limit == WE_AWARD_LIMIT_ROUND )
+    {
+        token = weAwardsRoundToken;
+        return token.len() > 0;
+    }
+    if ( limit == WE_AWARD_LIMIT_SESSION )
+    {
+        token = weAwardsSessionToken;
+        return token.len() > 0;
+    }
+    if ( limit >= WE_AWARD_LIMIT_HOUR && limit <= WE_AWARD_LIMIT_MONTH )
+    {
+        WE_Awards_RefreshCalendarTokens();
+        token = weAwardsCalendarToken[limit];
+        calendar = true;
+        return token.len() > 0;
+    }
+    return false;
+}
+
+bool WE_Awards_CalendarAllows( const String &in stored, const String &in current )
+{
+    if ( stored.len() == 0 )
+        return true;
+    if ( stored == current )
+        return false;
+
+    uint colon = 0;
+    bool found = false;
+    for ( uint i = 0; i < stored.len(); i++ )
+    {
+        if ( stored.substr( i, 1 ) == ":" )
+        {
+            colon = i;
+            found = true;
+            break;
+        }
+    }
+    if ( !found || colon == 0 )
+        return true;
+
+    String storedPrefix = stored.substr( 0, colon );
+    String currentPrefix = current.substr( 0, colon );
+    if ( storedPrefix != currentPrefix )
+        return true;
+
+    String storedValue = stored.substr( colon + 1, stored.len() - ( colon + 1 ) );
+    String currentValue = current.substr( colon + 1, current.len() - ( colon + 1 ) );
+    if ( storedValue.len() == 0 || storedValue.len() > 9
+         || currentValue.len() == 0 || currentValue.len() > 9
+         || !storedValue.isNumerical() || !currentValue.isNumerical() )
+        return true;
+
+    // Require forward progress so clock rollback cannot re-open a claim.
+    return currentValue.toInt() > storedValue.toInt();
+}
+
+bool WE_Awards_CanGrant( WE_AwardClient @st, int idx, String &out token )
+{
+    token = "";
+    if ( idx < 0 || idx >= weAwardCount )
+        return false;
+    if ( weAwardLimit[idx] == WE_AWARD_LIMIT_ONCE )
+        return st.lifetime[idx] <= 0;
+
+    bool calendar = false;
+    if ( !WE_Awards_CurrentToken( weAwardLimit[idx], token, calendar ) )
+        return false;
+    if ( calendar )
+        return WE_Awards_CalendarAllows( st.claim[idx], token );
+    return st.claim[idx] != token;
+}
+
+void WE_Awards_ApplyGrant( Client @client, WE_AwardClient @st, int idx )
 {
     if ( we_feature_awards.integer != 1 )
         return;
     if ( @client == null )
         return;
-    if ( index < 0 || index >= weAwardCount )
+    if ( idx < 0 || idx >= weAwardCount )
         return;
 
     String steamid = WE_SteamId( client );
     if ( steamid.len() == 0 )
         return;
 
-    String key = WE_Awards_Key( weAwardId[index] );
-    int count = WE_UserAdd( steamid, key, 1 );
+    WE_Awards_EnsureLoaded( client, st );
 
-    String title = weAwardTitle[index];
+    String key = WE_Awards_Key( weAwardId[idx] );
+    int count = WE_UserAdd( steamid, key, 1 );
+    st.lifetime[idx] = count;
+
+    if ( weAwardLimit[idx] != WE_AWARD_LIMIT_ONCE )
+    {
+        String token;
+        bool calendar = false;
+        if ( WE_Awards_CurrentToken( weAwardLimit[idx], token, calendar ) )
+        {
+            st.claim[idx] = token;
+            WE_UserSet( steamid, WE_Awards_ClaimKey( weAwardId[idx] ), token );
+        }
+    }
+
+    String title = weAwardTitle[idx];
     String awardMsg = S_COLOR_YELLOW + "Award: " + S_COLOR_WHITE + title
                       + S_COLOR_YELLOW + " (x" + count + ")";
 
@@ -134,82 +471,66 @@ void WE_Awards_GrantIndex( Client @client, int index )
     G_Print( WE_StripColors( client.name ) + " earned award: " + title + " (x" + count + ")\n" );
 }
 
-bool WE_Awards_TryGrantIndex( Client @client, int index )
-{
-    if ( @client == null )
-        return false;
-    if ( index < 0 || index >= weAwardCount )
-        return false;
-
-    String steamid = WE_SteamId( client );
-    if ( steamid.len() == 0 )
-        return false;
-
-    int freq = weAwardFreq[index];
-    uint bit = uint( 1 ) << uint( index );
-
-    if ( freq == WE_AWARD_FREQ_ONCE )
-    {
-        String key = WE_Awards_Key( weAwardId[index] );
-        String raw = WE_UserGet( steamid, key );
-        int count = 0;
-        if ( raw.len() > 0 && raw.isNumerical() )
-            count = raw.toInt();
-        if ( count > 0 )
-            return false;
-    }
-    else if ( freq == WE_AWARD_FREQ_MAP || freq == WE_AWARD_FREQ_ROUND )
-    {
-        int slot = WE_Awards_AcquireMaskSlot( steamid );
-        if ( slot < 0 )
-            return false;
-        if ( freq == WE_AWARD_FREQ_MAP )
-        {
-            if ( ( weAwardMapMask[slot] & bit ) != 0 )
-                return false;
-            weAwardMapMask[slot] |= bit;
-        }
-        else
-        {
-            if ( ( weAwardRoundMask[slot] & bit ) != 0 )
-                return false;
-            weAwardRoundMask[slot] |= bit;
-        }
-    }
-
-    WE_Awards_GrantIndex( client, index );
-    return true;
-}
-
-void WE_Awards_GrantId( Client @client, const String &in id )
-{
-    int index = WE_Awards_FindIndex( id );
-    if ( index < 0 )
-        return;
-    WE_Awards_GrantIndex( client, index );
-}
-
-bool WE_Awards_RemoveIndex( Client @client, int index )
+bool WE_Awards_TryGrantIndex( Client @client, int idx )
 {
     if ( we_feature_awards.integer != 1 )
         return false;
     if ( @client == null )
         return false;
-    if ( index < 0 || index >= weAwardCount )
+    if ( idx < 0 || idx >= weAwardCount )
         return false;
 
     String steamid = WE_SteamId( client );
     if ( steamid.len() == 0 )
         return false;
 
-    String key = WE_Awards_Key( weAwardId[index] );
-    String raw = WE_UserGet( steamid, key );
-    if ( raw.len() == 0 || !raw.isNumerical() || raw.toInt() <= 0 )
+    int pn = client.playerNum;
+    if ( pn < 0 || pn >= maxClients )
+        return false;
+    WE_AwardClient @st = @weAwardClients[pn];
+    WE_Awards_EnsureLoaded( client, st );
+
+    String token;
+    if ( !WE_Awards_CanGrant( st, idx, token ) )
         return false;
 
-    int count = WE_UserAdd( steamid, key, -1 );
+    WE_Awards_ApplyGrant( client, st, idx );
+    return true;
+}
 
-    String title = weAwardTitle[index];
+bool WE_Awards_RemoveIndex( Client @client, int idx )
+{
+    if ( we_feature_awards.integer != 1 )
+        return false;
+    if ( @client == null )
+        return false;
+    if ( idx < 0 || idx >= weAwardCount )
+        return false;
+
+    String steamid = WE_SteamId( client );
+    if ( steamid.len() == 0 )
+        return false;
+
+    int pn = client.playerNum;
+    if ( pn < 0 || pn >= maxClients )
+        return false;
+    WE_AwardClient @st = @weAwardClients[pn];
+    WE_Awards_EnsureLoaded( client, st );
+
+    if ( st.lifetime[idx] <= 0 )
+        return false;
+
+    int count = WE_UserAdd( steamid, WE_Awards_Key( weAwardId[idx] ), -1 );
+    if ( count < 0 )
+        count = 0;
+    st.lifetime[idx] = count;
+    if ( weAwardLimit[idx] != WE_AWARD_LIMIT_ONCE )
+    {
+        WE_UserDelete( steamid, WE_Awards_ClaimKey( weAwardId[idx] ) );
+        st.claim[idx] = "";
+    }
+
+    String title = weAwardTitle[idx];
     if ( count > 0 )
         WE_Print( client, S_COLOR_YELLOW + "Award removed: " + S_COLOR_WHITE + title
                              + S_COLOR_YELLOW + " (now x" + count + ")\n" );
@@ -225,23 +546,32 @@ const int WE_AWARD_ADMIN_NO_STEAM = -3;
 
 int WE_Awards_AdminGrant( Client @target, const String &in id )
 {
-    int index = WE_Awards_FindIndex( id );
-    if ( index < 0 )
+    if ( we_feature_awards.integer != 1 )
+        return WE_AWARD_ADMIN_UNKNOWN;
+    int idx = WE_Awards_FindIndex( id );
+    if ( idx < 0 )
         return WE_AWARD_ADMIN_UNKNOWN;
     if ( @target == null || WE_SteamId( target ).len() == 0 )
         return WE_AWARD_ADMIN_NO_STEAM;
-    WE_Awards_GrantIndex( target, index );
+    int pn = target.playerNum;
+    if ( pn < 0 || pn >= maxClients )
+        return WE_AWARD_ADMIN_NO_STEAM;
+    WE_AwardClient @st = @weAwardClients[pn];
+    WE_Awards_EnsureLoaded( target, st );
+    WE_Awards_ApplyGrant( target, st, idx );
     return WE_AWARD_ADMIN_OK;
 }
 
 int WE_Awards_AdminRemove( Client @target, const String &in id )
 {
-    int index = WE_Awards_FindIndex( id );
-    if ( index < 0 )
+    if ( we_feature_awards.integer != 1 )
+        return WE_AWARD_ADMIN_UNKNOWN;
+    int idx = WE_Awards_FindIndex( id );
+    if ( idx < 0 )
         return WE_AWARD_ADMIN_UNKNOWN;
     if ( @target == null || WE_SteamId( target ).len() == 0 )
         return WE_AWARD_ADMIN_NO_STEAM;
-    if ( !WE_Awards_RemoveIndex( target, index ) )
+    if ( !WE_Awards_RemoveIndex( target, idx ) )
         return WE_AWARD_ADMIN_NONE;
     return WE_AWARD_ADMIN_OK;
 }
@@ -253,30 +583,297 @@ void WE_Awards_ClearSlot( int playerNum )
     weAwardClients[playerNum].Clear();
 }
 
-void WE_Awards_OnSpawn( WE_AwardClient @st )
+bool WE_Awards_EvalCondition( int rule )
 {
-    st.spawnTime = levelTime;
-    st.stillSince = 0;
-    st.aliveDoneMask = 0;
+    int count = weAwardRuleTokenCount[rule];
+    if ( count <= 0 )
+        return true;
+    int sp = 0;
+    int base = rule * WE_MAX_RPN;
+    for ( int t = 0; t < count; t++ )
+    {
+        int kind = weAwardRuleTokenKind[base + t];
+        int value = weAwardRuleTokenValue[base + t];
+        if ( kind == WE_RPN_FACT )
+        {
+            if ( sp >= WE_MAX_RPN )
+                return false;
+            weAwardEvalStack[sp] = weAwardFacts[value];
+            sp++;
+        }
+        else if ( kind == WE_RPN_CONST )
+        {
+            if ( sp >= WE_MAX_RPN )
+                return false;
+            weAwardEvalStack[sp] = value;
+            sp++;
+        }
+        else if ( kind == WE_RPN_NOT )
+        {
+            if ( sp < 1 )
+                return false;
+            weAwardEvalStack[sp - 1] = weAwardEvalStack[sp - 1] != 0 ? 0 : 1;
+        }
+        else
+        {
+            if ( sp < 2 )
+                return false;
+            int b = weAwardEvalStack[sp - 1];
+            int a = weAwardEvalStack[sp - 2];
+            sp -= 2;
+            int result = 0;
+            if ( kind == WE_RPN_AND )
+                result = ( a != 0 && b != 0 ) ? 1 : 0;
+            else if ( kind == WE_RPN_OR )
+                result = ( a != 0 || b != 0 ) ? 1 : 0;
+            else if ( kind == WE_RPN_EQ )
+                result = ( a == b ) ? 1 : 0;
+            else if ( kind == WE_RPN_NE )
+                result = ( a != b ) ? 1 : 0;
+            else if ( kind == WE_RPN_LT )
+                result = ( a < b ) ? 1 : 0;
+            else if ( kind == WE_RPN_LE )
+                result = ( a <= b ) ? 1 : 0;
+            else if ( kind == WE_RPN_GT )
+                result = ( a > b ) ? 1 : 0;
+            else if ( kind == WE_RPN_GE )
+                result = ( a >= b ) ? 1 : 0;
+            if ( sp >= WE_MAX_RPN )
+                return false;
+            weAwardEvalStack[sp] = result;
+            sp++;
+        }
+    }
+    return sp == 1 && weAwardEvalStack[0] != 0;
 }
 
-void WE_Awards_TryAccumGrant( Client @client, WE_AwardClient @st, int idx, int add )
+void WE_Awards_ClearAggregate( WE_AwardClient @st, int rule )
 {
-    if ( add <= 0 )
-        return;
-    int need = weAwardP1[idx];
-    if ( need <= 0 )
-        return;
-    st.accum[idx] += add;
-    while ( st.accum[idx] >= need )
+    st.aggCount[rule] = 0;
+    st.aggSum[rule] = 0;
+    st.aggWindowStart[rule] = 0;
+    st.aggWindowActive[rule] = false;
+}
+
+bool WE_Awards_EvaluateRule( Client @client, WE_AwardClient @st, int rule )
+{
+    if ( rule < 0 || rule >= weAwardRuleCount )
+        return false;
+    int idx = weAwardRuleAward[rule];
+    if ( idx < 0 || idx >= weAwardCount )
+        return false;
+
+    // Skip rules whose award is already claimed for this period. This keeps
+    // spammy trigger conditions cheap and prevents stale aggregate/hold state
+    // from leaking into the next period.
+    String token;
+    if ( !WE_Awards_CanGrant( st, idx, token ) )
     {
-        WE_Awards_TryGrantIndex( client, idx );
-        st.accum[idx] -= need;
-        // map/round/once: stop looping so we don't burn CPU after freq blocks
-        if ( weAwardFreq[idx] != WE_AWARD_FREQ_EVERY )
+        if ( st.holdStart[rule] != 0 || st.holdActive[rule] )
         {
-            st.accum[idx] = 0;
-            break;
+            st.holdStart[rule] = 0;
+            st.holdActive[rule] = false;
+        }
+        if ( st.aggCount[rule] != 0 || st.aggSum[rule] != 0 || st.aggWindowActive[rule] )
+            WE_Awards_ClearAggregate( st, rule );
+        return false;
+    }
+
+    bool matched = WE_Awards_EvalCondition( rule );
+    int trigger = weAwardRuleTrigger[rule];
+    int holdMs = weAwardRuleHoldMs[rule];
+    if ( trigger == WE_AWARD_TRIGGER_TICK && holdMs > 0 )
+    {
+        if ( !matched )
+        {
+            st.holdStart[rule] = 0;
+            st.holdActive[rule] = false;
+            return false;
+        }
+        if ( !st.holdActive[rule] || levelTime < st.holdStart[rule] )
+        {
+            st.holdActive[rule] = true;
+            st.holdStart[rule] = levelTime;
+        }
+        if ( levelTime - st.holdStart[rule] < uint( holdMs ) )
+            return false;
+        if ( WE_Awards_TryGrantIndex( client, idx ) )
+        {
+            st.holdStart[rule] = 0;
+            st.holdActive[rule] = false;
+            return true;
+        }
+        return false;
+    }
+
+    if ( !matched )
+        return false;
+
+    int agg = weAwardRuleAggType[rule];
+    if ( agg == WE_AWARD_AGG_NONE )
+        return WE_Awards_TryGrantIndex( client, idx );
+
+    int scope = weAwardRuleAggScope[rule];
+    if ( scope == WE_AWARD_SCOPE_DURATION )
+    {
+        uint windowMs = uint( weAwardRuleAggWindowMs[rule] );
+        if ( !st.aggWindowActive[rule] || levelTime < st.aggWindowStart[rule]
+             || levelTime - st.aggWindowStart[rule] > windowMs )
+        {
+            st.aggWindowActive[rule] = true;
+            st.aggWindowStart[rule] = levelTime;
+            st.aggCount[rule] = 0;
+            st.aggSum[rule] = 0;
+        }
+    }
+
+    if ( agg == WE_AWARD_AGG_COUNT )
+        st.aggCount[rule] += 1;
+    else if ( agg == WE_AWARD_AGG_SUM )
+        st.aggSum[rule] += weAwardFacts[weAwardRuleAggSumFact[rule]];
+
+    int threshold = weAwardRuleAggThreshold[rule];
+    bool reached = false;
+    if ( agg == WE_AWARD_AGG_COUNT )
+        reached = ( st.aggCount[rule] >= threshold );
+    else
+        reached = ( st.aggSum[rule] >= threshold );
+    if ( !reached )
+        return false;
+
+    if ( WE_Awards_TryGrantIndex( client, idx ) )
+    {
+        WE_Awards_ClearAggregate( st, rule );
+        return true;
+    }
+    return false;
+}
+
+void WE_Awards_Dispatch( Client @client, WE_AwardClient @st, int trigger )
+{
+    if ( @client == null || @st == null )
+        return;
+    if ( trigger < 0 || trigger >= WE_AWARD_TRIGGER_TOTAL )
+        return;
+    if ( WE_SteamId( client ).len() == 0 )
+        return;
+    int count = weAwardRuleBucketCount[trigger];
+    if ( count <= 0 )
+        return;
+    WE_Awards_EnsureLoaded( client, st );
+    int base = trigger * WE_MAX_RULES;
+    for ( int i = 0; i < count; i++ )
+        WE_Awards_EvaluateRule( client, st, weAwardRuleBucket[base + i] );
+}
+
+void WE_Awards_UpdateStillState( Client @client, WE_AwardClient @st )
+{
+    Entity @ent = @client.getEnt();
+    if ( @ent == null || ent.team == TEAM_SPECTATOR || ent.isGhosting()
+         || ent.health <= 0 )
+    {
+        st.stillInit = false;
+        st.stillFlag = false;
+        return;
+    }
+
+    float x = ent.origin.x;
+    float y = ent.origin.y;
+    float z = ent.origin.z;
+    if ( !st.stillInit )
+    {
+        st.stillX = x;
+        st.stillY = y;
+        st.stillZ = z;
+        st.stillInit = true;
+        st.stillFlag = false;
+        return;
+    }
+    if ( x == st.stillX && y == st.stillY && z == st.stillZ )
+        st.stillFlag = true;
+    else
+    {
+        st.stillX = x;
+        st.stillY = y;
+        st.stillZ = z;
+        st.stillFlag = false;
+    }
+}
+
+void WE_Awards_ThinkSlowClient( Client @client )
+{
+    if ( @client == null )
+        return;
+    if ( client.state() <= CS_CONNECTING )
+        return;
+    if ( WE_SteamId( client ).len() == 0 )
+        return;
+    Entity @ent = @client.getEnt();
+    if ( @ent == null )
+        return;
+    int pn = client.playerNum;
+    if ( pn < 0 || pn >= maxClients )
+        return;
+
+    WE_AwardClient @st = @weAwardClients[pn];
+    WE_Awards_UpdateStillState( client, st );
+
+    if ( weAwardRuleBucketCount[WE_AWARD_TRIGGER_TICK] > 0 )
+    {
+        WE_Awards_BeginEvent( client, st );
+        Vec3 vel = ent.velocity;
+        vel.z = 0;
+        weAwardFacts[WE_AWARD_FACT_SPEED] = int( vel.length() );
+        WE_Awards_Dispatch( client, st, WE_AWARD_TRIGGER_TICK );
+    }
+
+    bool needShots = ( weAwardRuleBucketCount[WE_AWARD_TRIGGER_SHOTS] > 0 );
+    bool needHits = ( weAwardRuleBucketCount[WE_AWARD_TRIGGER_HITS] > 0 );
+    if ( !needShots && !needHits )
+        return;
+
+    if ( !st.statsInit )
+    {
+        for ( int ammo = 1; ammo < AMMO_TOTAL; ammo++ )
+        {
+            st.statsShotsBase[ammo] = client.stats.accuracyShots( ammo );
+            st.statsHitsBase[ammo] = client.stats.accuracyHits( ammo );
+        }
+        st.statsInit = true;
+        return;
+    }
+
+    for ( int ammo = 1; ammo < AMMO_TOTAL; ammo++ )
+    {
+        if ( needShots )
+        {
+            int shots = client.stats.accuracyShots( ammo );
+            int deltaShots = shots - st.statsShotsBase[ammo];
+            if ( deltaShots < 0 )
+                deltaShots = 0;
+            st.statsShotsBase[ammo] = shots;
+            if ( deltaShots > 0 )
+            {
+                WE_Awards_BeginEvent( client, st );
+                weAwardFacts[WE_AWARD_FACT_AMMO] = ammo;
+                weAwardFacts[WE_AWARD_FACT_AMOUNT] = deltaShots;
+                WE_Awards_Dispatch( client, st, WE_AWARD_TRIGGER_SHOTS );
+            }
+        }
+        if ( needHits )
+        {
+            int hits = client.stats.accuracyHits( ammo );
+            int deltaHits = hits - st.statsHitsBase[ammo];
+            if ( deltaHits < 0 )
+                deltaHits = 0;
+            st.statsHitsBase[ammo] = hits;
+            if ( deltaHits > 0 )
+            {
+                WE_Awards_BeginEvent( client, st );
+                weAwardFacts[WE_AWARD_FACT_AMMO] = ammo;
+                weAwardFacts[WE_AWARD_FACT_AMOUNT] = deltaHits;
+                WE_Awards_Dispatch( client, st, WE_AWARD_TRIGGER_HITS );
+            }
         }
     }
 }
@@ -289,7 +886,6 @@ void WE_Awards_ThinkKeysClient( Client @client )
         return;
     if ( WE_SteamId( client ).len() == 0 )
         return;
-
     int pn = client.playerNum;
     if ( pn < 0 || pn >= maxClients )
         return;
@@ -299,241 +895,228 @@ void WE_Awards_ThinkKeysClient( Client @client )
     uint prev = st.lastPressedKeys;
     uint risen = keys & ~prev;
     st.lastPressedKeys = keys;
-
     if ( risen == 0 )
         return;
+    if ( weAwardRuleBucketCount[WE_AWARD_TRIGGER_KEY] == 0 )
+        return;
 
-    for ( int b = 0; b < weAwardBucketKeyCount; b++ )
+    for ( int key = 0; key < KEYICON_TOTAL && key < 32; key++ )
     {
-        int idx = weAwardBucketKey[b];
-        int keyIcon = weAwardP2[idx];
-        if ( keyIcon < KEYICON_FORWARD || keyIcon >= KEYICON_TOTAL )
-            continue;
-        uint bit = uint( 1 ) << uint( keyIcon );
+        uint bit = uint( 1 ) << uint( key );
         if ( ( risen & bit ) == 0 )
             continue;
-        WE_Awards_TryAccumGrant( client, st, idx, 1 );
+        WE_Awards_BeginEvent( client, st );
+        weAwardFacts[WE_AWARD_FACT_KEY] = key;
+        WE_Awards_Dispatch( client, st, WE_AWARD_TRIGGER_KEY );
     }
 }
 
-void WE_Awards_ThinkStatsClient( Client @client )
+void WE_Awards_OnDmg( Client @attackerClient, const String &args )
 {
-    if ( @client == null )
+    if ( !WE_Awards_InPlaytime() )
         return;
-    if ( client.state() <= CS_CONNECTING )
+    int victimEntNum = args.getToken( 0 ).toInt();
+    float damage = args.getToken( 1 ).toFloat();
+    if ( damage <= 0 )
         return;
-    if ( WE_SteamId( client ).len() == 0 )
-        return;
-
-    int pn = client.playerNum;
-    if ( pn < 0 || pn >= maxClients )
-        return;
-
-    WE_AwardClient @st = @weAwardClients[pn];
-    Entity @ent = @client.getEnt();
-    if ( @ent == null )
-        return;
-    if ( ent.team == TEAM_SPECTATOR || ent.isGhosting() )
+    int dmg = int( damage );
+    if ( dmg <= 0 )
         return;
 
-    for ( int b = 0; b < weAwardBucketStatsCount; b++ )
+    Entity @victimEnt = @G_GetEntity( victimEntNum );
+    if ( @victimEnt == null )
+        return;
+    Client @victim = @victimEnt.client;
+    int vpn = -1;
+    bool hasVictim = false;
+    WE_AwardClient @vst = null;
+    if ( @victim != null )
     {
-        int idx = weAwardBucketStats[b];
-        int ammo = weAwardP2[idx];
-        if ( ammo <= AMMO_NONE )
-            continue;
+        vpn = victim.playerNum;
+        if ( vpn >= 0 && vpn < maxClients )
+        {
+            hasVictim = true;
+            @vst = @weAwardClients[vpn];
+        }
+    }
 
-        int cur = 0;
-        if ( weAwardKind[idx] == WE_AWARD_KIND_SHOTS )
-            cur = client.stats.accuracyShots( ammo );
+    bool selfDmg = ( @attackerClient == null
+                     || ( hasVictim && attackerClient.playerNum == victim.playerNum ) );
+    int attackerWeapon = 0;
+    if ( @attackerClient != null )
+        attackerWeapon = attackerClient.weapon;
+    int attackerAmmo = WE_Awards_AmmoForWeapon( attackerWeapon );
+
+    float horizSpeed = 0;
+    float separation = 0;
+    Entity @attackerEnt = null;
+    if ( @attackerClient != null )
+        @attackerEnt = @attackerClient.getEnt();
+    if ( @attackerEnt != null )
+    {
+        Vec3 vel = attackerEnt.velocity;
+        vel.z = 0;
+        horizSpeed = vel.length();
+        Vec3 delta = attackerEnt.origin - victimEnt.origin;
+        separation = delta.length();
+    }
+    bool victimAir = ( @victimEnt.groundEntity == null && victimEnt.waterLevel == 0 );
+
+    if ( hasVictim )
+    {
+        if ( vst.damageTakenLife > WE_AWARD_TIME_NONE - dmg )
+            vst.damageTakenLife = WE_AWARD_TIME_NONE;
         else
-            cur = client.stats.accuracyHits( ammo );
+            vst.damageTakenLife += dmg;
+        vst.killsSinceDamage = 0;
 
-        if ( st.statsBase[idx] < 0 )
-        {
-            st.statsBase[idx] = cur;
-            continue;
-        }
+        WE_Awards_BeginEvent( victim, vst );
+        weAwardFacts[WE_AWARD_FACT_DAMAGE] = dmg;
+        weAwardFacts[WE_AWARD_FACT_WEAPON] = attackerWeapon;
+        weAwardFacts[WE_AWARD_FACT_AMMO] = attackerAmmo;
+        weAwardFacts[WE_AWARD_FACT_DISTANCE] = int( separation );
+        weAwardFacts[WE_AWARD_FACT_SPEED] = int( horizSpeed );
+        weAwardFacts[WE_AWARD_FACT_VICTIM_AIRBORNE] = victimAir ? 1 : 0;
+        WE_Awards_Dispatch( victim, vst, WE_AWARD_TRIGGER_DAMAGE_TAKEN );
+    }
 
-        int delta = cur - st.statsBase[idx];
-        if ( delta < 0 )
-        {
-            // stats cleared mid-match
-            st.statsBase[idx] = cur;
-            continue;
-        }
+    if ( selfDmg || @attackerClient == null )
+        return;
+    int apn = attackerClient.playerNum;
+    if ( apn < 0 || apn >= maxClients )
+        return;
+    WE_AwardClient @ast = @weAwardClients[apn];
+    if ( ast.damageDealtLife > WE_AWARD_TIME_NONE - dmg )
+        ast.damageDealtLife = WE_AWARD_TIME_NONE;
+    else
+        ast.damageDealtLife += dmg;
+    if ( ast.damageDealtSession > WE_AWARD_TIME_NONE - dmg )
+        ast.damageDealtSession = WE_AWARD_TIME_NONE;
+    else
+        ast.damageDealtSession += dmg;
+    WE_Awards_BeginEvent( attackerClient, ast );
+    weAwardFacts[WE_AWARD_FACT_DAMAGE] = dmg;
+    weAwardFacts[WE_AWARD_FACT_WEAPON] = attackerWeapon;
+    weAwardFacts[WE_AWARD_FACT_AMMO] = attackerAmmo;
+    weAwardFacts[WE_AWARD_FACT_DISTANCE] = int( separation );
+    weAwardFacts[WE_AWARD_FACT_SPEED] = int( horizSpeed );
+    weAwardFacts[WE_AWARD_FACT_VICTIM_AIRBORNE] = victimAir ? 1 : 0;
+    WE_Awards_Dispatch( attackerClient, ast, WE_AWARD_TRIGGER_DAMAGE_DEALT );
+    WE_Awards_Dispatch( attackerClient, ast, WE_AWARD_TRIGGER_WEAPON_HIT );
+}
 
-        int need = weAwardP1[idx];
-        if ( need <= 0 )
-            continue;
-        if ( delta < need )
-            continue;
+void WE_Awards_OnKill( Client @attackerClient, const String &args )
+{
+    if ( !WE_Awards_InPlaytime() )
+        return;
+    int victimEntNum = args.getToken( 0 ).toInt();
+    Entity @victimEnt = @G_GetEntity( victimEntNum );
+    if ( @victimEnt == null || @victimEnt.client == null )
+        return;
+    Client @victim = @victimEnt.client;
+    int vpn = victim.playerNum;
+    if ( vpn < 0 || vpn >= maxClients )
+        return;
+    WE_AwardClient @vst = @weAwardClients[vpn];
 
-        WE_Awards_TryGrantIndex( client, idx );
-        st.statsBase[idx] = cur;
-        if ( weAwardFreq[idx] != WE_AWARD_FREQ_EVERY )
-        {
-            // keep base advanced; further deltas won't re-fire until reset
-        }
+    bool suicide = ( @attackerClient == null || attackerClient.playerNum == victim.playerNum );
+    int attackerNum = suicide ? -1 : attackerClient.playerNum;
+
+    if ( suicide )
+    {
+        vst.lastKiller = -1;
+        vst.deathStreak = 0;
+        vst.suicideStreak++;
+        vst.killStreak = 0;
+        vst.killsSinceDamage = 0;
+        vst.deathsSession++;
+        vst.ResetHolds();
+        WE_Awards_BeginEvent( victim, vst );
+        WE_Awards_Dispatch( victim, vst, WE_AWARD_TRIGGER_SUICIDE );
+        return;
+    }
+
+    if ( attackerNum < 0 || attackerNum >= maxClients )
+        return;
+    WE_AwardClient @ast = @weAwardClients[attackerNum];
+
+    int revenge = 0;
+    if ( ast.lastKiller == victim.playerNum )
+        revenge = ast.deathStreak;
+    int deathStreak = 1;
+    if ( vst.lastKiller == attackerNum )
+        deathStreak = vst.deathStreak + 1;
+
+    bool firstBlood = !weAwardsFirstBloodTaken;
+    if ( firstBlood )
+        weAwardsFirstBloodTaken = true;
+
+    int attackerWeapon = attackerClient.weapon;
+    int attackerAmmo = WE_Awards_AmmoForWeapon( attackerWeapon );
+
+    float horizSpeed = 0;
+    float separation = 0;
+    bool victimAir = false;
+    Entity @attackerEnt = @attackerClient.getEnt();
+    if ( @attackerEnt != null )
+    {
+        Vec3 vel = attackerEnt.velocity;
+        vel.z = 0;
+        horizSpeed = vel.length();
+        Vec3 delta = attackerEnt.origin - victimEnt.origin;
+        separation = delta.length();
+    }
+    victimAir = ( @victimEnt.groundEntity == null && victimEnt.waterLevel == 0 );
+
+    // Victim state moved first so both event contexts see post-kill streaks.
+    vst.lastKiller = attackerNum;
+    vst.deathStreak = deathStreak;
+    vst.suicideStreak = 0;
+    vst.killStreak = 0;
+    vst.killsSinceDamage = 0;
+    vst.deathsSession++;
+    vst.ResetHolds();
+
+    ast.lastKillTime = levelTime;
+    ast.hasLastKill = true;
+    ast.killStreak++;
+    ast.fragsRound++;
+    ast.killsLife++;
+    ast.killsSinceDamage++;
+    ast.killsSession++;
+    if ( ast.lastKiller == victim.playerNum )
+    {
+        ast.lastKiller = -1;
+        ast.deathStreak = 0;
+    }
+
+    if ( WE_SteamId( attackerClient ).len() > 0 )
+    {
+        WE_Awards_BeginEvent( attackerClient, ast );
+        weAwardFacts[WE_AWARD_FACT_WEAPON] = attackerWeapon;
+        weAwardFacts[WE_AWARD_FACT_AMMO] = attackerAmmo;
+        weAwardFacts[WE_AWARD_FACT_DISTANCE] = int( separation );
+        weAwardFacts[WE_AWARD_FACT_SPEED] = int( horizSpeed );
+        weAwardFacts[WE_AWARD_FACT_VICTIM_AIRBORNE] = victimAir ? 1 : 0;
+        weAwardFacts[WE_AWARD_FACT_FIRST_BLOOD] = firstBlood ? 1 : 0;
+        weAwardFacts[WE_AWARD_FACT_REVENGE_STREAK] = revenge;
+        WE_Awards_Dispatch( attackerClient, ast, WE_AWARD_TRIGGER_KILL );
+    }
+
+    if ( WE_SteamId( victim ).len() > 0 )
+    {
+        WE_Awards_BeginEvent( victim, vst );
+        weAwardFacts[WE_AWARD_FACT_WEAPON] = attackerWeapon;
+        weAwardFacts[WE_AWARD_FACT_AMMO] = attackerAmmo;
+        WE_Awards_Dispatch( victim, vst, WE_AWARD_TRIGGER_DEATH );
     }
 }
 
-void WE_Awards_ThinkSlowClient( Client @client )
+void WE_Awards_OnPlayerSpawn( WE_AwardClient @st )
 {
-    if ( @client == null )
-        return;
-    if ( client.state() <= CS_CONNECTING )
-        return;
-
-    String steamid = WE_SteamId( client );
-    if ( steamid.len() == 0 )
-        return;
-
-    Entity @ent = @client.getEnt();
-    if ( @ent == null )
-        return;
-
-    int pn = client.playerNum;
-    if ( pn < 0 || pn >= maxClients )
-        return;
-
-    WE_AwardClient @st = @weAwardClients[pn];
-    bool spectating = ( ent.team == TEAM_SPECTATOR );
-    bool ghosting = ent.isGhosting();
-
-    if ( weAwardBucketSpecCount > 0 )
-    {
-        if ( spectating )
-        {
-            if ( st.specSince == 0 )
-                st.specSince = levelTime;
-            else
-            {
-                for ( int b = 0; b < weAwardBucketSpecCount; b++ )
-                {
-                    int idx = weAwardBucketSpec[b];
-                    int needMs = weAwardP1[idx] * 1000;
-                    if ( needMs <= 0 )
-                        continue;
-                    if ( levelTime >= st.specSince + uint( needMs ) )
-                    {
-                        WE_Awards_TryGrantIndex( client, idx );
-                        st.specSince = levelTime;
-                    }
-                }
-            }
-        }
-        else
-        {
-            st.specSince = 0;
-        }
-    }
-
-    if ( spectating || ghosting )
-    {
-        st.stillSince = 0;
-        for ( int i = 0; i < WE_MAX_AWARDS; i++ )
-            st.pingSince[i] = 0;
-        return;
-    }
-
-    if ( weAwardBucketPingCount > 0 )
-    {
-        int ping = client.ping;
-        for ( int b = 0; b < weAwardBucketPingCount; b++ )
-        {
-            int idx = weAwardBucketPing[b];
-            int thresh = weAwardP1[idx];
-            int secs = weAwardP2[idx];
-            uint bit = uint( 1 ) << uint( idx );
-
-            if ( ping > thresh )
-            {
-                if ( secs <= 0 )
-                {
-                    if ( ( st.pingArmedMask & bit ) != 0 )
-                    {
-                        WE_Awards_TryGrantIndex( client, idx );
-                        st.pingArmedMask &= ~bit;
-                    }
-                }
-                else
-                {
-                    if ( st.pingSince[idx] == 0 )
-                        st.pingSince[idx] = levelTime;
-                    else if ( levelTime >= st.pingSince[idx] + uint( secs * 1000 ) )
-                    {
-                        WE_Awards_TryGrantIndex( client, idx );
-                        st.pingSince[idx] = 0;
-                    }
-                }
-            }
-            else
-            {
-                st.pingSince[idx] = 0;
-                if ( secs <= 0 )
-                    st.pingArmedMask |= bit;
-            }
-        }
-    }
-
-    if ( weAwardBucketStillCount > 0 )
-    {
-        float x = ent.origin.x;
-        float y = ent.origin.y;
-        float z = ent.origin.z;
-        if ( st.stillSince == 0 )
-        {
-            st.stillX = x;
-            st.stillY = y;
-            st.stillZ = z;
-            st.stillSince = levelTime;
-        }
-        else if ( x != st.stillX || y != st.stillY || z != st.stillZ )
-        {
-            st.stillX = x;
-            st.stillY = y;
-            st.stillZ = z;
-            st.stillSince = levelTime;
-        }
-        else
-        {
-            for ( int b = 0; b < weAwardBucketStillCount; b++ )
-            {
-                int idx = weAwardBucketStill[b];
-                int needMs = weAwardP1[idx] * 1000;
-                if ( needMs <= 0 )
-                    continue;
-                if ( levelTime >= st.stillSince + uint( needMs ) )
-                {
-                    WE_Awards_TryGrantIndex( client, idx );
-                    st.stillSince = levelTime;
-                }
-            }
-        }
-    }
-
-    if ( weAwardBucketAliveCount > 0 && st.spawnTime != 0 )
-    {
-        for ( int b = 0; b < weAwardBucketAliveCount; b++ )
-        {
-            int idx = weAwardBucketAlive[b];
-            uint bit = uint( 1 ) << uint( idx );
-            if ( ( st.aliveDoneMask & bit ) != 0 )
-                continue;
-            int needMs = weAwardP1[idx] * 1000;
-            if ( needMs <= 0 )
-                continue;
-            if ( levelTime >= st.spawnTime + uint( needMs ) )
-            {
-                WE_Awards_TryGrantIndex( client, idx );
-                st.aliveDoneMask |= bit;
-            }
-        }
-    }
-
-    if ( weAwardBucketStatsCount > 0 )
-        WE_Awards_ThinkStatsClient( client );
+    st.ClearLife();
+    st.spawnTime = levelTime;
+    st.hasSpawn = true;
 }
 
 void WE_Awards_Think()
@@ -543,19 +1126,15 @@ void WE_Awards_Think()
     if ( !WE_Awards_InPlaytime() )
         return;
 
-    bool needKeys = ( weAwardBucketKeyCount > 0 );
-    bool needSlow = ( weAwardBucketPingCount > 0 || weAwardBucketSpecCount > 0
-                      || weAwardBucketStillCount > 0 || weAwardBucketAliveCount > 0
-                      || weAwardBucketStatsCount > 0 );
-    if ( !needKeys && !needSlow )
-        return;
-
-    if ( needKeys )
+    if ( weAwardRuleBucketCount[WE_AWARD_TRIGGER_KEY] > 0 )
     {
         for ( int i = 0; i < maxClients; i++ )
             WE_Awards_ThinkKeysClient( G_GetClient( i ) );
     }
 
+    bool needSlow = ( weAwardRuleBucketCount[WE_AWARD_TRIGGER_TICK] > 0
+                      || weAwardRuleBucketCount[WE_AWARD_TRIGGER_SHOTS] > 0
+                      || weAwardRuleBucketCount[WE_AWARD_TRIGGER_HITS] > 0 );
     if ( !needSlow )
         return;
     if ( weAwardsNextThink > levelTime )
@@ -566,288 +1145,10 @@ void WE_Awards_Think()
         WE_Awards_ThinkSlowClient( G_GetClient( i ) );
 }
 
-void WE_Awards_OnDmg( Client @attackerClient, const String &args )
-{
-    if ( !WE_Awards_InPlaytime() )
-        return;
-    if ( weAwardBucketDmgCount == 0 )
-        return;
-
-    int victimEntNum = args.getToken( 0 ).toInt();
-    float damage = args.getToken( 1 ).toFloat();
-    if ( damage <= 0 )
-        return;
-
-    Entity @victimEnt = @G_GetEntity( victimEntNum );
-    if ( @victimEnt == null || @victimEnt.client == null )
-        return;
-
-    Client @victim = @victimEnt.client;
-    int attackerWeapon = 0;
-    if ( @attackerClient != null )
-        attackerWeapon = attackerClient.weapon;
-
-    // Self-damage: still counts as taken; dealt only if attacker != victim for dealt awards
-    bool selfDmg = ( @attackerClient == null || attackerClient.playerNum == victim.playerNum );
-
-    for ( int b = 0; b < weAwardBucketDmgCount; b++ )
-    {
-        int idx = weAwardBucketDmg[b];
-        int kind = weAwardKind[idx];
-        int filter = weAwardP2[idx];
-
-        if ( kind == WE_AWARD_KIND_DMG_DEALT )
-        {
-            if ( selfDmg || @attackerClient == null )
-                continue;
-            if ( WE_SteamId( attackerClient ).len() == 0 )
-                continue;
-            if ( filter != 0 && attackerWeapon != filter )
-                continue;
-            int apn = attackerClient.playerNum;
-            if ( apn < 0 || apn >= maxClients )
-                continue;
-            WE_Awards_TryAccumGrant( attackerClient, weAwardClients[apn], idx, int( damage ) );
-        }
-        else if ( kind == WE_AWARD_KIND_DMG_TAKEN )
-        {
-            if ( WE_SteamId( victim ).len() == 0 )
-                continue;
-            if ( filter != 0 && attackerWeapon != filter )
-                continue;
-            int vpn = victim.playerNum;
-            if ( vpn < 0 || vpn >= maxClients )
-                continue;
-            WE_Awards_TryAccumGrant( victim, weAwardClients[vpn], idx, int( damage ) );
-        }
-        else if ( kind == WE_AWARD_KIND_WEAPON_HIT )
-        {
-            if ( selfDmg || @attackerClient == null )
-                continue;
-            if ( WE_SteamId( attackerClient ).len() == 0 )
-                continue;
-            if ( filter == 0 || attackerWeapon != filter )
-                continue;
-            int apn = attackerClient.playerNum;
-            if ( apn < 0 || apn >= maxClients )
-                continue;
-            WE_Awards_TryAccumGrant( attackerClient, weAwardClients[apn], idx, 1 );
-        }
-    }
-}
-
-void WE_Awards_ResetMultiKill( WE_AwardClient @st )
-{
-    for ( int b = 0; b < weAwardBucketKillCount; b++ )
-    {
-        int idx = weAwardBucketKill[b];
-        if ( weAwardKind[idx] != WE_AWARD_KIND_MULTI_KILL )
-            continue;
-        st.windowUntil[idx] = 0;
-        st.accum[idx] = 0;
-    }
-}
-
-void WE_Awards_OnKill( Client @attackerClient, const String &args )
-{
-    if ( !WE_Awards_InPlaytime() )
-        return;
-    if ( weAwardBucketKillCount == 0 )
-        return;
-
-    int victimEntNum = args.getToken( 0 ).toInt();
-    Entity @victimEnt = @G_GetEntity( victimEntNum );
-    if ( @victimEnt == null || @victimEnt.client == null )
-        return;
-
-    Client @victim = @victimEnt.client;
-    if ( WE_SteamId( victim ).len() == 0 )
-        return;
-
-    int vpn = victim.playerNum;
-    if ( vpn < 0 || vpn >= maxClients )
-        return;
-
-    WE_AwardClient @vst = @weAwardClients[vpn];
-    WE_Awards_ResetMultiKill( vst );
-
-    bool suicide = ( @attackerClient == null || attackerClient.playerNum == victim.playerNum );
-    int attackerNum = suicide ? -1 : attackerClient.playerNum;
-    int attackerWeapon = 0;
-    if ( !suicide && @attackerClient != null )
-        attackerWeapon = attackerClient.weapon;
-
-    vst.killStreak = 0;
-
-    if ( !suicide && @attackerClient != null )
-    {
-        int apn = attackerClient.playerNum;
-        if ( apn >= 0 && apn < maxClients && WE_SteamId( attackerClient ).len() > 0 )
-        {
-            WE_AwardClient @ast = @weAwardClients[apn];
-            ast.lastKillTime = levelTime;
-            ast.killStreak++;
-            ast.fragCount++;
-
-            Entity @attackerEnt = @attackerClient.getEnt();
-            float horizSpeed = 0;
-            float separation = 0;
-            bool victimAir = false;
-            if ( @attackerEnt != null )
-            {
-                Vec3 vel = attackerEnt.velocity;
-                vel.z = 0;
-                horizSpeed = vel.length();
-                Vec3 delta = attackerEnt.origin - victimEnt.origin;
-                separation = delta.length();
-                victimAir = ( @victimEnt.groundEntity == null && victimEnt.waterLevel == 0 );
-            }
-
-            for ( int b = 0; b < weAwardBucketKillCount; b++ )
-            {
-                int idx = weAwardBucketKill[b];
-                int kind = weAwardKind[idx];
-
-                if ( kind == WE_AWARD_KIND_REVENGE )
-                {
-                    if ( ast.lastKiller == victim.playerNum && ast.deathStreak >= weAwardP1[idx] )
-                    {
-                        WE_Awards_TryGrantIndex( attackerClient, idx );
-                        ast.lastKiller = -1;
-                        ast.deathStreak = 0;
-                    }
-                }
-                else if ( kind == WE_AWARD_KIND_KILL_STREAK )
-                {
-                    if ( weAwardP1[idx] > 0 && ast.killStreak == weAwardP1[idx] )
-                        WE_Awards_TryGrantIndex( attackerClient, idx );
-                }
-                else if ( kind == WE_AWARD_KIND_FIRST_BLOOD )
-                {
-                    if ( !weAwardsFirstBloodTaken )
-                    {
-                        if ( WE_Awards_TryGrantIndex( attackerClient, idx ) )
-                            weAwardsFirstBloodTaken = true;
-                    }
-                }
-                else if ( kind == WE_AWARD_KIND_WEAPON_KILL )
-                {
-                    if ( weAwardP2[idx] != 0 && attackerWeapon == weAwardP2[idx] )
-                        WE_Awards_TryAccumGrant( attackerClient, ast, idx, 1 );
-                }
-                else if ( kind == WE_AWARD_KIND_SPEED_KILL )
-                {
-                    int needSpeed = weAwardP1[idx];
-                    if ( needSpeed > 0 && horizSpeed >= float( needSpeed ) )
-                    {
-                        if ( weAwardP2[idx] == 0 || attackerWeapon == weAwardP2[idx] )
-                            WE_Awards_TryGrantIndex( attackerClient, idx );
-                    }
-                }
-                else if ( kind == WE_AWARD_KIND_FRAGS )
-                {
-                    if ( weAwardP1[idx] > 0 && ast.fragCount == weAwardP1[idx] )
-                        WE_Awards_TryGrantIndex( attackerClient, idx );
-                }
-                else if ( kind == WE_AWARD_KIND_RANGE_KILL || kind == WE_AWARD_KIND_AIR_KILL )
-                {
-                    int needDist = weAwardP1[idx];
-                    if ( needDist <= 0 || separation < float( needDist ) )
-                        continue;
-                    if ( kind == WE_AWARD_KIND_AIR_KILL && !victimAir )
-                        continue;
-                    if ( weAwardP2[idx] != 0 && attackerWeapon != weAwardP2[idx] )
-                        continue;
-                    WE_Awards_TryGrantIndex( attackerClient, idx );
-                }
-                else if ( kind == WE_AWARD_KIND_MULTI_KILL )
-                {
-                    int needKills = weAwardP1[idx];
-                    int windowMs = weAwardP2[idx] * 1000;
-                    if ( needKills <= 0 || windowMs <= 0 )
-                        continue;
-                    if ( ast.windowUntil[idx] == 0 || levelTime > ast.windowUntil[idx] )
-                    {
-                        ast.windowUntil[idx] = levelTime + uint( windowMs );
-                        ast.accum[idx] = 1;
-                    }
-                    else
-                        ast.accum[idx]++;
-                    if ( ast.accum[idx] == needKills )
-                    {
-                        WE_Awards_TryGrantIndex( attackerClient, idx );
-                        ast.windowUntil[idx] = 0;
-                        ast.accum[idx] = 0;
-                    }
-                }
-            }
-        }
-    }
-
-    if ( suicide )
-    {
-        vst.lastKiller = -1;
-        vst.deathStreak = 0;
-        vst.suicideStreak++;
-        for ( int b = 0; b < weAwardBucketKillCount; b++ )
-        {
-            int idx = weAwardBucketKill[b];
-            if ( weAwardKind[idx] != WE_AWARD_KIND_SUICIDE )
-                continue;
-            if ( vst.suicideStreak >= weAwardP1[idx] )
-            {
-                WE_Awards_TryGrantIndex( victim, idx );
-                vst.suicideStreak = 0;
-            }
-        }
-        return;
-    }
-
-    vst.suicideStreak = 0;
-
-    if ( vst.lastKiller == attackerNum )
-        vst.deathStreak++;
-    else
-    {
-        vst.lastKiller = attackerNum;
-        vst.deathStreak = 1;
-    }
-
-    for ( int b = 0; b < weAwardBucketKillCount; b++ )
-    {
-        int idx = weAwardBucketKill[b];
-        int kind = weAwardKind[idx];
-
-        if ( kind == WE_AWARD_KIND_FAST_DEATH )
-        {
-            int needMs = weAwardP1[idx] * 1000;
-            if ( needMs > 0 && vst.spawnTime != 0 && levelTime <= vst.spawnTime + uint( needMs ) )
-                WE_Awards_TryGrantIndex( victim, idx );
-        }
-        else if ( kind == WE_AWARD_KIND_KILL_THEN_DIE )
-        {
-            int needMs = weAwardP1[idx] * 1000;
-            if ( needMs > 0 && vst.lastKillTime != 0 && levelTime <= vst.lastKillTime + uint( needMs ) )
-                WE_Awards_TryGrantIndex( victim, idx );
-        }
-        else if ( kind == WE_AWARD_KIND_VICTIM_STREAK )
-        {
-            if ( vst.deathStreak == weAwardP1[idx] )
-                WE_Awards_TryGrantIndex( victim, idx );
-        }
-        else if ( kind == WE_AWARD_KIND_WEAPON_DEATH )
-        {
-            if ( weAwardP2[idx] != 0 && attackerWeapon == weAwardP2[idx] )
-                WE_Awards_TryAccumGrant( victim, vst, idx, 1 );
-        }
-    }
-}
-
 void WE_Awards_OnEnterGame( Client @client )
 {
     if ( @client == null )
         return;
-
     int pn = client.playerNum;
     if ( pn < 0 || pn >= maxClients )
         return;
@@ -888,6 +1189,12 @@ void WE_Awards_OnScoreEvent( Client @client, const String &score_event, const St
     }
 }
 
+void WE_Awards_BeginNewRound()
+{
+    weAwardsRoundSeq++;
+    weAwardsRoundToken = "r:" + weAwardsSessionToken + ":" + weAwardsRoundSeq;
+}
+
 void WE_Awards_OnMatchStateStarted()
 {
     if ( we_feature_awards.integer != 1 )
@@ -895,10 +1202,11 @@ void WE_Awards_OnMatchStateStarted()
     if ( match.getState() != MATCH_STATE_PLAYTIME )
         return;
 
-    WE_Awards_ClearRoundMasks();
+    WE_Awards_BeginNewRound();
+    weAwardsNextThink = 0;
     weAwardsFirstBloodTaken = false;
     for ( int i = 0; i < maxClients; i++ )
-        weAwardClients[i].ResetPlaytimeCounters();
+        weAwardClients[i].ClearRound();
 }
 
 void WE_Awards_OnPlayerRespawn( Entity @ent, int old_team, int new_team )
@@ -916,8 +1224,7 @@ void WE_Awards_OnPlayerRespawn( Entity @ent, int old_team, int new_team )
     int pn = client.playerNum;
     if ( pn < 0 || pn >= maxClients )
         return;
-
-    WE_Awards_OnSpawn( weAwardClients[pn] );
+    WE_Awards_OnPlayerSpawn( weAwardClients[pn] );
 }
 
 void WE_Awards_Init()
@@ -929,7 +1236,11 @@ void WE_Awards_Init()
     WE_Awards_Load();
     weAwardsNextThink = 0;
     weAwardsFirstBloodTaken = false;
-    WE_Awards_ClearFreqMasks();
+    weAwardsRoundSeq = 0;
+    weAwardsRoundToken = "r:none";
+    weAwardsSessionToken = "s:" + WE_UnixSeconds() + ":" + uint( rand() ) + ":" + uint( rand() );
+    weAwardsCalendarValid = false;
+    weAwardsCalendarSecond = 0;
 
     for ( int i = 0; i < maxClients; i++ )
         weAwardClients[i].Clear();

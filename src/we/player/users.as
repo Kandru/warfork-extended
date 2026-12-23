@@ -59,6 +59,14 @@ bool WE_UserSet( const String &in steamid, const String &in key, const String &i
     return WE_StoreSet( path, "user_" + steamid, key, value );
 }
 
+bool WE_UserDelete( const String &in steamid, const String &in key )
+{
+    String path = WE_UserPath( steamid );
+    if ( path.len() == 0 )
+        return false;
+    return WE_StoreDelete( path, "user_" + steamid, key );
+}
+
 int WE_UserAdd( const String &in steamid, const String &in key, int delta )
 {
     String path = WE_UserPath( steamid );
