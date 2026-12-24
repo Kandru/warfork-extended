@@ -186,6 +186,38 @@ void test_award_grant_claims_and_removal_persist()
     WE_Test_Assert( "remove admin missing", WE_Awards_AdminRemove( client, "always" ) == WE_AWARD_ADMIN_NONE );
 }
 
+void test_awards_load_user_on_join_during_warmup_and_flush_on_map_end()
+{
+    String steam = "76561198000003001";
+    WE_Fake_FSSeed( WE_AWARDS_PATH,
+        "daily|1|day|Daily|Once a day|manual\n"
+        "once|1|once|Once|Only once|manual\n" );
+    WE_Fake_FSSeed( WE_UserPath( steam ), WE_Awards_Key( "once" ) + "=1\n" );
+    WE_Fake_SetUnix( 1700000000 );
+
+    // Map start while the match is still in warmup.
+    GT_InitGametype();
+    Client @client = WE_Fake_AddClient( 0, "Alice", steam, TEAM_ALPHA );
+    GT_ScoreEvent( client, "enterGame", "" );
+
+    // The joined player's document is now cached; disk edits after the join
+    // must not affect awards during this map.
+    WE_Fake_FSSeed( WE_UserPath( steam ), WE_Awards_Key( "once" ) + "=0\n" );
+    int once = WE_Awards_FindIndex( "once" );
+    int daily = WE_Awards_FindIndex( "daily" );
+    WE_Test_Assert( "once award blocked from cached join data",
+        !WE_Awards_TryGrantIndex( client, once ) );
+    WE_Test_Assert( "daily award granted during warmup",
+        WE_Awards_TryGrantIndex( client, daily ) );
+    WE_Test_EqualString( "grant stored in cache", WE_UserGet( steam, WE_Awards_Key( "daily" ) ), "1" );
+    WE_Test_EqualString( "grant not flushed early",
+        WE_DocGet( WE_Fake_FSGet( WE_UserPath( steam ) ), WE_Awards_Key( "daily" ) ), "" );
+
+    GT_Shutdown();
+    WE_Test_EqualString( "award flushed on map end",
+        WE_DocGet( WE_Fake_FSGet( WE_UserPath( steam ) ), WE_Awards_Key( "daily" ) ), "1" );
+}
+
 void test_award_commands_grant_remove_and_list()
 {
     WE_Fake_FSSeed( WE_AWARDS_PATH,

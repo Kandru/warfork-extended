@@ -4,7 +4,6 @@
 
 class WE_AwardClient
 {
-    bool loaded;
     int lastKiller;
     int deathStreak;
     int suicideStreak;
@@ -35,9 +34,6 @@ class WE_AwardClient
     int[] statsHitsBase;
     int[] itemCounts;
 
-    int[] lifetime;
-    String[] claim;
-
     int[] aggCount;
     int[] aggSum;
     uint[] aggWindowStart;
@@ -50,8 +46,6 @@ class WE_AwardClient
         this.statsShotsBase.resize( AMMO_TOTAL );
         this.statsHitsBase.resize( AMMO_TOTAL );
         this.itemCounts.resize( WE_AWARD_ITEM_TAG_MAX );
-        this.lifetime.resize( WE_MAX_AWARDS );
-        this.claim.resize( WE_MAX_AWARDS );
         this.aggCount.resize( WE_MAX_RULES );
         this.aggSum.resize( WE_MAX_RULES );
         this.aggWindowStart.resize( WE_MAX_RULES );
@@ -135,7 +129,6 @@ class WE_AwardClient
 
     void Clear()
     {
-        this.loaded = false;
         this.lastKiller = -1;
         this.deathStreak = 0;
         this.suicideStreak = 0;
@@ -168,11 +161,6 @@ class WE_AwardClient
         {
             this.statsShotsBase[i] = 0;
             this.statsHitsBase[i] = 0;
-        }
-        for ( int i = 0; i < WE_MAX_AWARDS; i++ )
-        {
-            this.lifetime[i] = 0;
-            this.claim[i] = "";
         }
         for ( int i = 0; i < WE_MAX_RULES; i++ )
         {
@@ -258,55 +246,24 @@ void WE_Awards_BeginEvent( Client @client, WE_AwardClient @st )
     WE_Awards_FillCommonFacts( client, st );
 }
 
-void WE_Awards_EnsureLoaded( Client @client, WE_AwardClient @st )
+// Award counts and claims live only in the cached user document. Keeping no
+// second per-slot copy makes the storage cache the single source of truth and
+// avoids loading player data from disk after warmup.
+int WE_Awards_StoredLifetime( const String &in steamid, int idx )
 {
-    if ( st.loaded )
-        return;
-    st.loaded = true;
-    for ( int i = 0; i < WE_MAX_AWARDS; i++ )
-    {
-        st.lifetime[i] = 0;
-        st.claim[i] = "";
-    }
+    if ( !WE_ValidSteamId( steamid ) || idx < 0 || idx >= weAwardCount )
+        return 0;
+    String value = WE_UserGet( steamid, WE_Awards_Key( weAwardId[idx] ) );
+    if ( value.len() == 0 || !value.isNumerical() || value.toInt() <= 0 )
+        return 0;
+    return value.toInt();
+}
 
-    String steamid = WE_SteamId( client );
-    if ( steamid.len() == 0 )
-        return;
-
-    String data;
-    if ( !WE_UserLoad( steamid, data ) )
-        return;
-
-    const uint prefixLen = WE_AWARD_KEY_PREFIX.len();
-    const uint claimPrefixLen = WE_AWARD_CLAIM_KEY_PREFIX.len();
-    String line;
-    uint pos = 0;
-    while ( WE_NextLine( data, pos, line, pos ) )
-    {
-        if ( line.len() == 0 )
-            continue;
-        String key;
-        String value;
-        if ( !WE_SplitKeyValue( line, key, value ) )
-            continue;
-
-        if ( key.len() > claimPrefixLen
-             && key.substr( 0, claimPrefixLen ) == WE_AWARD_CLAIM_KEY_PREFIX )
-        {
-            String id = key.substr( claimPrefixLen, key.len() - claimPrefixLen );
-            int idx = WE_Awards_FindIndex( id );
-            if ( idx >= 0 )
-                st.claim[idx] = value;
-            continue;
-        }
-
-        if ( key.len() <= prefixLen || key.substr( 0, prefixLen ) != WE_AWARD_KEY_PREFIX )
-            continue;
-        String rest = key.substr( prefixLen, key.len() - prefixLen );
-        int idx = WE_Awards_FindIndex( rest );
-        if ( idx >= 0 && value.len() > 0 && value.isNumerical() && value.toInt() > 0 )
-            st.lifetime[idx] = value.toInt();
-    }
+String WE_Awards_StoredClaim( const String &in steamid, int idx )
+{
+    if ( !WE_ValidSteamId( steamid ) || idx < 0 || idx >= weAwardCount )
+        return "";
+    return WE_UserGet( steamid, WE_Awards_ClaimKey( weAwardId[idx] ) );
 }
 
 int WE_Awards_YearMonth( uint unixSec )
@@ -409,25 +366,29 @@ bool WE_Awards_CalendarAllows( const String &in stored, const String &in current
     return currentValue.toInt() > storedValue.toInt();
 }
 
-bool WE_Awards_CanGrant( WE_AwardClient @st, int idx, String &out token )
+bool WE_Awards_CanGrant( Client @client, int idx, String &out token )
 {
     token = "";
-    if ( idx < 0 || idx >= weAwardCount )
+    if ( @client == null || idx < 0 || idx >= weAwardCount )
+        return false;
+    String steamid = WE_SteamId( client );
+    if ( steamid.len() == 0 )
         return false;
     if ( weAwardLimit[idx] == WE_AWARD_LIMIT_ONCE )
-        return st.lifetime[idx] <= 0;
+        return WE_Awards_StoredLifetime( steamid, idx ) <= 0;
     if ( weAwardLimit[idx] == WE_AWARD_LIMIT_ALWAYS )
         return true;
 
     bool calendar = false;
     if ( !WE_Awards_CurrentToken( weAwardLimit[idx], token, calendar ) )
         return false;
+    String stored = WE_Awards_StoredClaim( steamid, idx );
     if ( calendar )
-        return WE_Awards_CalendarAllows( st.claim[idx], token );
-    return st.claim[idx] != token;
+        return WE_Awards_CalendarAllows( stored, token );
+    return stored != token;
 }
 
-void WE_Awards_ApplyGrant( Client @client, WE_AwardClient @st, int idx )
+void WE_Awards_ApplyGrant( Client @client, int idx )
 {
     if ( we_feature_awards.integer != 1 )
         return;
@@ -440,21 +401,15 @@ void WE_Awards_ApplyGrant( Client @client, WE_AwardClient @st, int idx )
     if ( steamid.len() == 0 )
         return;
 
-    WE_Awards_EnsureLoaded( client, st );
-
     String key = WE_Awards_Key( weAwardId[idx] );
     int count = WE_UserAdd( steamid, key, 1 );
-    st.lifetime[idx] = count;
 
     if ( WE_Awards_LimitUsesClaim( weAwardLimit[idx] ) )
     {
         String token;
         bool calendar = false;
         if ( WE_Awards_CurrentToken( weAwardLimit[idx], token, calendar ) )
-        {
-            st.claim[idx] = token;
             WE_UserSet( steamid, WE_Awards_ClaimKey( weAwardId[idx] ), token );
-        }
     }
 
     String title = weAwardTitle[idx];
@@ -509,14 +464,12 @@ bool WE_Awards_TryGrantIndex( Client @client, int idx )
     int pn = client.playerNum;
     if ( pn < 0 || pn >= maxClients )
         return false;
-    WE_AwardClient @st = @weAwardClients[pn];
-    WE_Awards_EnsureLoaded( client, st );
 
     String token;
-    if ( !WE_Awards_CanGrant( st, idx, token ) )
+    if ( !WE_Awards_CanGrant( client, idx, token ) )
         return false;
 
-    WE_Awards_ApplyGrant( client, st, idx );
+    WE_Awards_ApplyGrant( client, idx );
     return true;
 }
 
@@ -536,21 +489,15 @@ bool WE_Awards_RemoveIndex( Client @client, int idx )
     int pn = client.playerNum;
     if ( pn < 0 || pn >= maxClients )
         return false;
-    WE_AwardClient @st = @weAwardClients[pn];
-    WE_Awards_EnsureLoaded( client, st );
 
-    if ( st.lifetime[idx] <= 0 )
+    if ( WE_Awards_StoredLifetime( steamid, idx ) <= 0 )
         return false;
 
     int count = WE_UserAdd( steamid, WE_Awards_Key( weAwardId[idx] ), -1 );
     if ( count < 0 )
         count = 0;
-    st.lifetime[idx] = count;
     if ( WE_Awards_LimitUsesClaim( weAwardLimit[idx] ) )
-    {
         WE_UserDelete( steamid, WE_Awards_ClaimKey( weAwardId[idx] ) );
-        st.claim[idx] = "";
-    }
 
     String title = weAwardTitle[idx];
     if ( count > 0 )
@@ -578,9 +525,7 @@ int WE_Awards_AdminGrant( Client @target, const String &in id )
     int pn = target.playerNum;
     if ( pn < 0 || pn >= maxClients )
         return WE_AWARD_ADMIN_NO_STEAM;
-    WE_AwardClient @st = @weAwardClients[pn];
-    WE_Awards_EnsureLoaded( target, st );
-    WE_Awards_ApplyGrant( target, st, idx );
+    WE_Awards_ApplyGrant( target, idx );
     return WE_AWARD_ADMIN_OK;
 }
 
@@ -689,7 +634,7 @@ bool WE_Awards_EvaluateRule( Client @client, WE_AwardClient @st, int rule )
     // spammy trigger conditions cheap and prevents stale aggregate/hold state
     // from leaking into the next period.
     String token;
-    if ( !WE_Awards_CanGrant( st, idx, token ) )
+    if ( !WE_Awards_CanGrant( client, idx, token ) )
     {
         if ( st.holdStart[rule] != 0 || st.holdActive[rule] )
         {
@@ -782,7 +727,6 @@ void WE_Awards_Dispatch( Client @client, WE_AwardClient @st, int trigger )
     int count = weAwardRuleBucketCount[trigger];
     if ( count <= 0 )
         return;
-    WE_Awards_EnsureLoaded( client, st );
     int base = trigger * WE_MAX_RULES;
     for ( int i = 0; i < count; i++ )
         WE_Awards_EvaluateRule( client, st, weAwardRuleBucket[base + i] );
@@ -1246,6 +1190,7 @@ void WE_Awards_OnEnterGame( Client @client )
     if ( pn < 0 || pn >= maxClients )
         return;
     weAwardClients[pn].Clear();
+    WE_UserEnsureLoaded( WE_SteamId( client ) );
 }
 
 void WE_Awards_OnDisconnect( Client @client )
