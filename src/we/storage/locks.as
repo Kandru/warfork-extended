@@ -1,159 +1,174 @@
-// Cross-server soft locks — the low-level mutex used only by storage. One file
-// holds short-lived timestamp/owner entries; stale locks expire automatically.
+// Host-wide storage lease.
+//
+// lock.txt is either empty or contains one short record naming the holder,
+// acquisition time, and expiry. A lease lasts two seconds. Expiry only permits
+// another server to replace the record; release is always conditional on the
+// exact token written by this acquisition, so an old holder cannot clear a
+// newer server's lease.
 
-// Soft locks — one file, 1s TTL, owner = ip:port.
-// Line: name=unix_sec@ip:port
-// Timed-out locks may be taken by any server (old line replaced).
+const uint WE_LOCK_TTL_SEC = 2;
 
-const String WE_LOCKS_PATH = "warfork-extended/locks.txt";
-const uint WE_LOCK_TTL_SEC = 1;
-const uint WE_LOCK_FUTURE_SKEW_SEC = 2;
+String weLockToken = "";
+uint weLockNonce = 0;
+uint weLockSequence = 0;
+int weLockDepth = 0;
+bool weLockNonceReady = false;
 
-Cvar we_net_ip( "net_ip", "", 0 );
-Cvar we_net_port( "net_port", "44400", 0 );
-
-String WE_Locks_OwnerId()
+void WE_Lock_EnsureNonce()
 {
-    String ip = we_net_ip.string;
+    if ( weLockNonceReady )
+        return;
+    weLockNonceReady = true;
+    weLockNonce = ( uint( rand() ) << 16 ) ^ uint( rand() );
+}
+
+String WE_Lock_OwnerId()
+{
+    String ip = WE_Trim( we_net_ip.string );
     if ( ip.len() == 0 )
         ip = "0.0.0.0";
-    return ip + ":" + we_net_port.string;
+    String port = WE_Trim( we_net_port.string );
+    if ( port.len() == 0 )
+        port = "0";
+    return ip + ":" + port;
 }
 
-// Parse "unix@owner" → unix out via return, owner via &out.
-uint WE_Locks_ParseValue( const String &in value, String &out owner )
+String WE_Lock_NextToken( uint nowSec )
 {
-    owner = "";
-    String v = WE_Trim( value );
-    int at = -1;
-    for ( uint i = 0; i < v.len(); i++ )
-    {
-        if ( v.substr( i, 1 ) != "@" )
-            continue;
-        at = int( i );
-        break;
-    }
-    if ( at <= 0 )
-        return 0;
-
-    String sec = v.substr( 0, at );
-    owner = v.substr( at + 1, v.len() - ( at + 1 ) );
-    if ( sec.len() == 0 || !sec.isNumerical() )
-        return 0;
-    return uint( sec.toInt() );
+    WE_Lock_EnsureNonce();
+    weLockSequence++;
+    return WE_Layout_ServerId() + "-" + nowSec + "-" + weLockNonce + "-" + weLockSequence;
 }
 
-bool WE_Locks_IsActive( uint lockedAt, uint nowSec )
+bool WE_Lock_RecordActive( const String &in data, uint nowSec )
 {
-    if ( lockedAt == 0 )
+    String acquiredText = WE_DocGet( data, "acquired" );
+    String expiresText = WE_DocGet( data, "expires" );
+    String token = WE_DocGet( data, "token" );
+    if ( token.len() == 0 || acquiredText.len() == 0 || expiresText.len() == 0 )
         return false;
-    if ( nowSec < lockedAt )
-        return ( lockedAt - nowSec ) <= WE_LOCK_FUTURE_SKEW_SEC;
-    return ( nowSec - lockedAt ) < WE_LOCK_TTL_SEC;
-}
-
-// Rebuild file: drop timed-out lines; optionally drop one name; optionally force-drop our owner lines.
-String WE_Locks_Rebuild( const String &in data, const String &in dropName, bool dropOurOwned, uint nowSec )
-{
-    String us = WE_Locks_OwnerId();
-    String result = "";
-    String line;
-    uint pos = 0;
-
-    while ( WE_NextLine( data, pos, line, pos ) )
-    {
-        if ( line.len() == 0 )
-            continue;
-
-        String key;
-        String val;
-        if ( !WE_SplitKeyValue( line, key, val ) )
-            continue;
-
-        if ( dropName.len() > 0 && key == dropName )
-            continue;
-
-        String owner;
-        uint lockedAt = WE_Locks_ParseValue( val, owner );
-        if ( !WE_Locks_IsActive( lockedAt, nowSec ) )
-            continue;
-        if ( dropOurOwned && owner == us )
-            continue;
-
-        result += key + "=" + lockedAt + "@" + owner + "\n";
-    }
-    return result;
-}
-
-bool WE_Locks_Find( const String &in data, const String &in name, uint &out lockedAt, String &out owner )
-{
-    lockedAt = 0;
-    owner = "";
-    String line;
-    uint pos = 0;
-
-    while ( WE_NextLine( data, pos, line, pos ) )
-    {
-        if ( line.len() == 0 )
-            continue;
-
-        String key;
-        String val;
-        if ( !WE_SplitKeyValue( line, key, val ) )
-            continue;
-        if ( key != name )
-            continue;
-
-        lockedAt = WE_Locks_ParseValue( val, owner );
-        return lockedAt > 0;
-    }
-    return false;
-}
-
-bool WE_TryLock( const String &in name )
-{
-    if ( !WE_IsIdentName( name ) )
+    if ( !acquiredText.isNumerical() || !expiresText.isNumerical() )
         return false;
+    uint acquired = uint( acquiredText.toInt() );
+    uint expires = uint( expiresText.toInt() );
+    if ( acquired == 0 || expires <= acquired || expires - acquired > WE_LOCK_TTL_SEC )
+        return false;
+    return nowSec >= acquired && nowSec < expires;
+}
 
-    uint nowSec = WE_UnixSeconds();
-    String us = WE_Locks_OwnerId();
-    String data;
-    WE_LoadFile( WE_LOCKS_PATH, data );
+String WE_Lock_ReadRaw()
+{
+    String data = "";
+    WE_LoadFile( WE_StorageLockPath(), data );
+    return data;
+}
 
-    uint lockedAt = 0;
-    String owner;
-    if ( WE_Locks_Find( data, name, lockedAt, owner ) && WE_Locks_IsActive( lockedAt, nowSec ) )
-    {
-        if ( owner != us )
-            return false;
-    }
-
-    data = WE_Locks_Rebuild( data, name, false, nowSec );
-    data += name + "=" + nowSec + "@" + us + "\n";
-    WE_WriteFile( WE_LOCKS_PATH, data );
+bool WE_Lock_ReadRecord( String &out token, uint &out acquired, uint &out expires )
+{
+    token = "";
+    acquired = 0;
+    expires = 0;
+    String data = WE_Lock_ReadRaw();
+    String tokenText = WE_DocGet( data, "token" );
+    String acquiredText = WE_DocGet( data, "acquired" );
+    String expiresText = WE_DocGet( data, "expires" );
+    if ( tokenText.len() == 0 || acquiredText.len() == 0 || expiresText.len() == 0 )
+        return false;
+    if ( !acquiredText.isNumerical() || !expiresText.isNumerical() )
+        return false;
+    token = tokenText;
+    acquired = uint( acquiredText.toInt() );
+    expires = uint( expiresText.toInt() );
     return true;
 }
 
-void WE_Unlock( const String &in name )
+bool WE_Lock_Acquire()
 {
-    if ( !WE_IsIdentName( name ) )
-        return;
+    if ( weLockDepth > 0 )
+    {
+        weLockDepth++;
+        return true;
+    }
 
     uint nowSec = WE_UnixSeconds();
-    String data;
-    WE_LoadFile( WE_LOCKS_PATH, data );
-    data = WE_Locks_Rebuild( data, name, false, nowSec );
-    WE_WriteFile( WE_LOCKS_PATH, data );
+    String token;
+    uint acquired;
+    uint expires;
+    String data = WE_Lock_ReadRaw();
+    if ( WE_Lock_ReadRecord( token, acquired, expires )
+         && WE_Lock_RecordActive( data, nowSec ) )
+    {
+        return false;
+    }
+
+    token = WE_Lock_NextToken( nowSec );
+    String record = "";
+    record = WE_DocSet( record, "token", token );
+    record = WE_DocSet( record, "server", WE_Layout_ServerId() );
+    record = WE_DocSet( record, "owner", WE_Lock_OwnerId() );
+    record = WE_DocSet( record, "acquired", "" + nowSec );
+    record = WE_DocSet( record, "expires", "" + ( nowSec + WE_LOCK_TTL_SEC ) );
+    if ( !G_WriteFile( WE_StorageLockPath(), record ) )
+        return false;
+
+    // A concurrent writer may have replaced the record between our read and
+    // write. At least reject an acquisition whose token is no longer present;
+    // release will also verify the token before clearing the file.
+    String check = WE_DocGet( WE_Lock_ReadRaw(), "token" );
+    if ( check != token )
+        return false;
+
+    weLockToken = token;
+    weLockDepth = 1;
+    return true;
+}
+
+void WE_Lock_Release()
+{
+    if ( weLockDepth <= 0 )
+        return;
+    weLockDepth--;
+    if ( weLockDepth > 0 )
+        return;
+
+    String token = "";
+    uint acquired;
+    uint expires;
+    bool hasRecord = WE_Lock_ReadRecord( token, acquired, expires );
+    if ( hasRecord && token != weLockToken )
+    {
+        // Superseded by a newer holder: never clear their record.
+        weLockToken = "";
+        return;
+    }
+    if ( !hasRecord && WE_Lock_ReadRaw().len() == 0 )
+    {
+        weLockToken = "";
+        return;
+    }
+    if ( G_WriteFile( WE_StorageLockPath(), "" ) )
+    {
+        weLockToken = "";
+        return;
+    }
+    // Do not continue as if unlocked when clearing failed. The unexpired
+    // record blocks this process until another holder replaces it or it ages
+    // out; operations then acquire normally instead of writing outside a lock.
+    weLockToken = "";
+    weLockDepth = 0;
+}
+
+bool WE_Lock_IsHeld()
+{
+    return weLockDepth > 0;
 }
 
 void WE_Locks_ReleaseAll()
 {
-    uint nowSec = WE_UnixSeconds();
-    String data;
-    if ( !WE_LoadFile( WE_LOCKS_PATH, data ) )
+    if ( weLockDepth <= 0 )
         return;
-    data = WE_Locks_Rebuild( data, "", true, nowSec );
-    WE_WriteFile( WE_LOCKS_PATH, data );
+    weLockDepth = 1;
+    WE_Lock_Release();
 }
 
 void WE_Locks_Register()

@@ -155,12 +155,12 @@ Two runtime files are intended to be edited by server owners:
 
 - [`configs/awards.txt.example`](configs/awards.txt.example) documents the
   award catalog format, limits, and defaults. When awards are enabled and
-  `warfork-extended/awards.txt` is missing, the framework writes the default
+  `warfork-extended/global/awards.txt` is missing, the framework writes the default
   catalog there. Awards are loaded when the gametype initializes, so edit the
   runtime file and restart the server or change maps.
 - [`configs/theme.txt.example`](configs/theme.txt.example) lists the console
   color roles and available color names. Defaults are written to
-  `warfork-extended/theme.txt` when it is missing. The theme loads when the
+  `warfork-extended/global/theme.txt` when it is missing. The theme loads when the
   gametype initializes, so restart the server or change maps after editing it.
 
 ### Optional Discord report notifications
@@ -176,7 +176,7 @@ source, configuration, and service files.
 2. Copy
    [`config.yaml.example`](tools/report-notify/config.yaml.example) to
    `config.yaml` and set at least one webhook and the path to each server's
-   `warfork-extended/report.txt`.
+   `warfork-extended/servers/<server-id>/report.txt`.
 3. Run it as a long-running service using
    [`we-report-notify.service.example`](tools/report-notify/we-report-notify.service.example),
    or run it periodically with `-cron` using
@@ -190,23 +190,35 @@ file.
 All paths below are relative to the server's `basewf/` directory. Persistent
 data lives under `warfork-extended/`.
 
+Persistent data is split into a global area shared by every server and a
+server-local area selected by `we_server_id`. When `we_server_id` is empty, an
+ID is generated from the normalized `sv_hostname` and `net_port`. Set an
+explicit, stable ID if either value can change.
+
 | Path | Created or updated when | Purpose |
 |------|-------------------------|---------|
-| `warfork-extended/` | First persistent data is written | Root of all runtime data. Copy this directory to back up player data, bans, reports, and settings. Server cvars are not stored here. |
-| `warfork-extended/users/` | The first valid human SteamID is seen | Contains one profile document per player. |
-| `warfork-extended/users/<SteamID>.txt` | A player joins or changes userinfo, or custom data is written | Profile snapshot, connection and disconnection stamps, award counts and period claims, and `cust_*` fields from the public player-data API. |
-| `warfork-extended/stats/` | The first eligible statistics session is recorded | Root of persistent player and race statistics. |
-| `warfork-extended/stats/index.txt` | The first player is added to statistics | Index of known SteamIDs and display names, used to load player documents. |
-| `warfork-extended/stats/players/<SteamID>.txt` | A player's session finishes or race performance is recorded | Overall, per-mode, and current-period summaries, bounded recent-session history, and per-map race bests. |
-| `warfork-extended/banlist.txt` | A ban is added or removed | Ban records keyed by SteamID. |
-| `warfork-extended/admins.txt` | Admin permissions are granted or removed through `we_admin` | Menu-managed operator SteamID records merged with `we_operators` and engine `op` status. |
-| `warfork-extended/recent_disconnects.txt` | A player disconnects | Bounded recent-player index used to target offline bans and shown in `we_ban` target lists. |
-| `warfork-extended/report.txt` | A player report is filed | Report log consumed by the optional notifier. The notifier truncates it after processing. |
-| `warfork-extended/awards.txt` | Initialization with awards enabled if missing; edited by server owners | Award catalog, seeded with the built-in defaults. |
-| `warfork-extended/theme.txt` | First initialization if missing; edited by server owners | Console color roles, seeded with the built-in defaults. |
-| `warfork-extended/locks.txt` | Shared storage takes or releases a lock | Short-lived cross-server lock entries used by the storage layer. Entries expire automatically. |
-| `warfork-extended/kv/` | A custom gametype writes a named document | Directory for public key-value documents. |
-| `warfork-extended/kv/<name>.txt` | A custom gametype calls `WE_KvFileSet` | Named key-value document for use by custom gametypes. |
+| `warfork-extended/global/` | Shared data is first written | Documents used by every server on this host. |
+| `warfork-extended/global/banlist.txt` | A ban is added or removed | Global ban records keyed by SteamID. |
+| `warfork-extended/global/admins.txt` | A global admin grant is changed | Global managed operator grants, merged with `we_operators`, local grants, and engine `op` status. |
+| `warfork-extended/global/awards.txt` | Initialization with awards enabled if missing; edited by server owners | Shared award catalog. |
+| `warfork-extended/global/theme.txt` | First initialization if missing; edited by server owners | Shared console color roles. |
+| `warfork-extended/global/kv/<name>.txt` | A gamemode calls `WE_KvGlobalSet` | Public key-value document shared by all servers. |
+| `warfork-extended/servers/<server-id>/` | Local data is first written | Documents owned by one server. |
+| `warfork-extended/servers/<server-id>/users/<SteamID>.txt` | A player joins or changes userinfo, or custom data is written | Profile snapshot, connection stamps, award progress, and `cust_*` fields. |
+| `warfork-extended/servers/<server-id>/stats/` | The first eligible statistics session is recorded | Per-server player and race statistics. |
+| `warfork-extended/servers/<server-id>/stats/index.txt` | The first player is added to statistics | Index of known SteamIDs and display names. |
+| `warfork-extended/servers/<server-id>/stats/players/<SteamID>.txt` | A player's session finishes | Summaries, recent-session history, and race bests. |
+| `warfork-extended/servers/<server-id>/admins.txt` | A local admin grant is changed | Operator grants for this server only. |
+| `warfork-extended/servers/<server-id>/recent_disconnects.txt` | A player disconnects | Recent-player index for this server. |
+| `warfork-extended/servers/<server-id>/report.txt` | A player report is filed | Report log consumed by the optional notifier. |
+| `warfork-extended/servers/<server-id>/kv/<name>.txt` | A gamemode calls `WE_KvLocalSet` | Public key-value document for this server only. |
+| `warfork-extended/lock.txt` | A storage batch acquires or releases the host-wide lease | Empty when free; otherwise a token, server ID, acquisition time, and two-second expiry. |
+
+A batch groups all dirty documents and commits them under one lock acquisition;
+concurrent updates are re-read and merged after the lease is held. An expired or
+foreign lease is never cleared by an old holder because release checks the exact
+token. Runtime files are created automatically; copy the whole directory to back
+up data.
 
 All persistent documents are loaded once at map start into an in-memory cache,
 which is the source of truth for that map; player profile documents are loaded

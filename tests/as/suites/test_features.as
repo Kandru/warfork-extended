@@ -81,7 +81,7 @@ void test_nickname_spam_warns_then_bans()
     WE_Fake_Advance( WE_NICKBAN_INTERVAL );
     GT_ThinkRules();
     WE_Test_Contains( "third rename announced", WE_Fake_Messages(), WE_MSG_NICKBAN_PUBLIC_MID );
-    WE_Test_Contains( "third rename banned", WE_Fake_FSGet( WE_BANLIST_PATH ), "ban_76561198000001020=" );
+    WE_Test_Contains( "third rename banned", WE_Fake_FSGet( WE_BanListPath() ), "ban_76561198000001020=" );
     WE_Test_Contains( "third rename kicked", WE_Fake_LastCommand(), "kick 0" );
 
     we_feature_nickban.integer = 0;
@@ -117,7 +117,7 @@ void test_user_stamp_snapshot_disconnect_and_recent_index()
     WE_Test_EqualUInt( "leave unix reads latest disconnect", WE_UserLeaveUnix( steam ), 1700000260 );
     WE_Test_EqualString( "leave human reads latest disconnect", WE_UserLeaveHuman( steam ), WE_FormatUnixUTC( 1700000260 ) );
     WE_Test_EqualString( "recent index records disconnect",
-        WE_DocGet( WE_Fake_FSGet( WE_RECENT_DISCONNECTS_PATH ), WE_RECENT_KEY_PREFIX + steam ), "1700000260" );
+        WE_DocGet( WE_Fake_FSGet( WE_RecentDisconnectsPath() ), WE_RECENT_KEY_PREFIX + steam ), "1700000260" );
 
     WE_UserStamp( WE_Fake_AddClient( 1, "Bad", "../evil", TEAM_BETA ), true );
     WE_Test_Assert( "invalid steam never writes a user path", !WE_Fake_FSExists( WE_UserPath( "../evil" ) ) );
@@ -134,7 +134,7 @@ void test_recent_disconnects_load_newest_first_and_skip_online()
     WE_Fake_FSSeed( WE_UserPath( b ), "last_disconnected_unix=3000\n" );
     WE_Fake_FSSeed( WE_UserPath( c ), "last_connected_unix=2000\n" );
     WE_Fake_FSSeed( WE_UserPath( online ), "last_disconnected_unix=4000\n" );
-    WE_Fake_FSSeed( WE_RECENT_DISCONNECTS_PATH,
+    WE_Fake_FSSeed( WE_RecentDisconnectsPath(),
         "recent_" + a + "=1000\nrecent_" + b + "=3000\nrecent_" + c + "=2000\nrecent_" + online + "=4000\n" );
     WE_Fake_AddClient( 0, "Online", online, TEAM_ALPHA );
 
@@ -152,21 +152,21 @@ void test_theme_defaults_overrides_and_corruption_recovery()
 {
     WE_Fake_SetUnix( 1700000300 );
     WE_Theme_Init();
-    WE_Test_Assert( "theme file seeded", WE_Fake_FSExists( WE_THEME_PATH ) );
+    WE_Test_Assert( "theme file seeded", WE_Fake_FSExists( WE_ThemePath() ) );
     WE_Test_EqualString( "theme default accent", WE_Theme_Color( "accent" ), S_COLOR_ORANGE );
     WE_Test_EqualString( "theme unknown role falls back to body", WE_Theme_Color( "missing" ), S_COLOR_WHITE );
     WE_Test_EqualString( "theme color aliases", WE_Theme_NameToColor( "Gray" ), S_COLOR_GREY );
     WE_Test_EqualString( "theme invalid color", WE_Theme_NameToColor( "ultraviolet" ), "" );
 
-    WE_Fake_FSSeed( WE_THEME_PATH, "accent=cyan\nbody=not-a-color\n" );
+    WE_Fake_FSSeed( WE_ThemePath(), "accent=cyan\nbody=not-a-color\n" );
     WE_Theme_Load();
     WE_Test_EqualString( "valid theme override applies", WE_Theme_Color( "accent" ), S_COLOR_CYAN );
     WE_Test_EqualString( "invalid role keeps default", WE_Theme_Color( "body" ), S_COLOR_WHITE );
 
-    WE_Fake_FSSeed( WE_THEME_PATH, "accent=ultraviolet\nbody=also-bad\n" );
+    WE_Fake_FSSeed( WE_ThemePath(), "accent=ultraviolet\nbody=also-bad\n" );
     WE_Theme_Load();
     WE_Test_EqualString( "all-invalid theme resets accent", WE_Theme_Color( "accent" ), S_COLOR_ORANGE );
-    WE_Test_Contains( "reseeded theme file", WE_Fake_FSGet( WE_THEME_PATH ), "accent=orange" );
+    WE_Test_Contains( "reseeded theme file", WE_Fake_FSGet( WE_ThemePath() ), "accent=orange" );
 }
 
 void test_startmap_runs_once_filters_pool_and_changes_map()

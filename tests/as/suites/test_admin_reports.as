@@ -59,8 +59,8 @@ void test_ban_add_enforce_unban_and_persistence()
     GT_Command( op, "we_ban", "1 wallhack", 2 );
     WE_Test_Contains( "ban confirmation", WE_Fake_Messages(), WE_MSG_BAN_DONE );
     WE_Test_EqualInt( "ban stored in memory", weBanListCount, 1 );
-    WE_Test_Assert( "ban persisted file", WE_Fake_FSExists( WE_BANLIST_PATH ) );
-    String file = WE_Fake_FSGet( WE_BANLIST_PATH );
+    WE_Test_Assert( "ban persisted file", WE_Fake_FSExists( WE_BanListPath() ) );
+    String file = WE_Fake_FSGet( WE_BanListPath() );
     WE_Test_Contains( "ban key", file, "ban_76561198000000031=" );
     WE_Test_Contains( "ban record reason escaped", file, "~wallhack\n" );
     WE_Test_Contains( "ban record actor", file, "~Op~76561198000000030~wallhack\n" );
@@ -78,7 +78,7 @@ void test_ban_add_enforce_unban_and_persistence()
     GT_Command( op, "we_unban", "0", 1 );
     WE_Test_Contains( "unban confirmation", WE_Fake_Messages(), WE_MSG_UNBAN_DONE );
     WE_Test_EqualInt( "ban removed from memory", weBanListCount, 0 );
-    WE_Test_EqualString( "unban persisted", WE_Fake_FSGet( WE_BANLIST_PATH ), "" );
+    WE_Test_EqualString( "unban persisted", WE_Fake_FSGet( WE_BanListPath() ), "" );
     GT_Command( op, "we_unban", "9", 1 );
     WE_Test_Contains( "bad unban index", WE_Fake_Messages(), WE_MSG_UNBAN_BAD_INDEX );
 }
@@ -89,7 +89,7 @@ void test_ban_failure_rolls_back_and_disabled_feature()
     Client @op = WE_Fake_AddClient( 0, "Op", "76561198000000040", TEAM_ALPHA );
     op.isOperator = true;
     Client @target = WE_Fake_AddClient( 1, "Cheater", "76561198000000041", TEAM_BETA );
-    WE_Fake_FSFailWritesFor( WE_BANLIST_PATH );
+    WE_Fake_FSFailWritesFor( WE_BanListPath() );
     GT_Command( op, "we_ban", "1 cheating", 2 );
     WE_Test_Contains( "failed ban reported", WE_Fake_Messages(), WE_MSG_STORAGE_FAILED );
     WE_Test_EqualInt( "failed ban not cached", weBanListCount, 0 );
@@ -119,18 +119,18 @@ void test_report_command_writes_log_and_enforces_cooldown()
     GT_Command( reporter, "we_report", "1 wall hacks now", 4 );
     String expected = "1700000000, My Server, 76561198000000050, Alice, , "
         + "76561198000000051, Bob, Red Team, 10, 3, 2, 1, wall hacks now\n";
-    WE_Test_EqualString( "report line format", WE_Fake_FSGet( WE_REPORT_PATH ), expected );
+    WE_Test_EqualString( "report line format", WE_Fake_FSGet( WE_ReportPath() ), expected );
     WE_Test_Contains( "report reply", WE_Fake_Messages(), WE_MSG_REPORT_FILED_PREFIX + "[Red,Team] Bob" );
     WE_Test_Contains( "report broadcast", WE_Fake_Messages(), "reported [Red,Team] Bob" );
     WE_Test_Contains( "report broadcast reason", WE_Fake_Messages(), "wall hacks now" );
 
     GT_Command( reporter, "we_report", "1 second report", 3 );
     WE_Test_Contains( "cooldown enforced", WE_Fake_Messages(), WE_MSG_REPORT_COOLDOWN );
-    WE_Test_EqualInt( "cooldown leaves one line", int( WE_Fake_FSGet( WE_REPORT_PATH ).len() ), int( expected.len() ) );
+    WE_Test_EqualInt( "cooldown leaves one line", int( WE_Fake_FSGet( WE_ReportPath() ).len() ), int( expected.len() ) );
 
     WE_Fake_SetUnix( 1700000060 );
     GT_Command( reporter, "report", "1 after cooldown", 3 );
-    WE_Test_Contains( "alias works after cooldown", WE_Fake_FSGet( WE_REPORT_PATH ), "after cooldown\n" );
+    WE_Test_Contains( "alias works after cooldown", WE_Fake_FSGet( WE_ReportPath() ), "after cooldown\n" );
 }
 
 void test_report_validation_and_failure_does_not_start_cooldown()
@@ -148,13 +148,13 @@ void test_report_validation_and_failure_does_not_start_cooldown()
     GT_Command( reporter, "we_report", "1 !!!", 2 );
     WE_Test_Contains( "reason sanitizes to empty usage", WE_Fake_Messages(), WE_MSG_REPORT_USAGE );
 
-    WE_Fake_FSFailWritesFor( WE_REPORT_PATH );
+    WE_Fake_FSFailWritesFor( WE_ReportPath() );
     GT_Command( reporter, "we_report", "1 valid reason", 3 );
     WE_Test_Contains( "append failure reported", WE_Fake_Messages(), WE_MSG_REPORT_FAILED );
     WE_Test_Assert( "failed report did not mark cooldown", !WE_Report_OnCooldown( reporter ) );
     WE_Fake_FSClearFailures();
     GT_Command( reporter, "we_report", "1 valid reason", 3 );
-    WE_Test_Contains( "retry succeeds", WE_Fake_FSGet( WE_REPORT_PATH ), ", valid reason\n" );
+    WE_Test_Contains( "retry succeeds", WE_Fake_FSGet( WE_ReportPath() ), ", valid reason\n" );
 
     we_feature_report.integer = 0;
     GT_Command( reporter, "we_report", "1 valid reason", 3 );

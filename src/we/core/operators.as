@@ -1,8 +1,9 @@
 // SteamID operators — always on when we_enabled is 1 (no we_feature_*).
-// Sources: engine op clients, we_operators (server config), and the
-// UI-managed persistent list in warfork-extended/admins.txt.
+// Sources: engine op clients, we_operators (server config), global persisted
+// grants, and persisted grants for the current server.
 
-const String WE_OPERATORS_PATH = "warfork-extended/admins.txt";
+String WE_OperatorsGlobalPath() { return WE_GlobalPath( "admins.txt" ); }
+String WE_OperatorsLocalPath() { return WE_LocalPath( "admins.txt" ); }
 const String WE_OPERATORS_LOCK = "admins";
 const String WE_OPERATORS_KEY_PREFIX = "admin_";
 const int WE_MAX_MANAGED_OPERATORS = 256;
@@ -18,6 +19,7 @@ String[] weOperatorsManagedIds;
 String[] weOperatorsManagedNames;
 String[] weOperatorsManagedClans;
 String[] weOperatorsManagedUnix;
+bool[] weOperatorsManagedGlobal;
 bool weOperatorsManagedLoaded = false;
 bool[] weOperatorsAppliedByWE( maxClients );
 String[] weOperatorsAppliedIdentity( maxClients );
@@ -79,6 +81,20 @@ void WE_Operators_ClearManaged()
     weOperatorsManagedNames.resize( 0 );
     weOperatorsManagedClans.resize( 0 );
     weOperatorsManagedUnix.resize( 0 );
+    weOperatorsManagedGlobal.resize( 0 );
+}
+
+int WE_Operators_FindManagedScoped( const String &in steamid, bool isGlobal )
+{
+    if ( steamid.len() == 0 )
+        return -1;
+    for ( uint i = 0; i < weOperatorsManagedIds.length(); i++ )
+    {
+        if ( weOperatorsManagedIds[i] == steamid
+            && weOperatorsManagedGlobal[i] == isGlobal )
+            return int( i );
+    }
+    return -1;
 }
 
 int WE_Operators_FindManaged( const String &in steamid )
@@ -93,13 +109,15 @@ int WE_Operators_FindManaged( const String &in steamid )
     return -1;
 }
 
-void WE_Operators_Reload()
+bool WE_Operators_IsGlobalManaged( const String &in steamid )
 {
-    WE_Operators_ClearManaged();
-    weOperatorsManagedLoaded = true;
+    return WE_Operators_FindManagedScoped( steamid, true ) >= 0;
+}
 
-    WE_StoreReload( WE_OPERATORS_PATH );
-    String data = WE_StoreLoad( WE_OPERATORS_PATH );
+void WE_Operators_LoadScope( const String &in path, bool isGlobal )
+{
+    WE_StoreReload( path );
+    String data = WE_StoreLoad( path );
     String line;
     uint pos = 0;
     while ( WE_NextLine( data, pos, line, pos ) )
@@ -117,7 +135,7 @@ void WE_Operators_Reload()
             key.len() - WE_OPERATORS_KEY_PREFIX.len() );
         if ( !WE_ValidSteamId( steamid ) )
             continue;
-        if ( WE_Operators_FindManaged( steamid ) >= 0 )
+        if ( WE_Operators_FindManagedScoped( steamid, isGlobal ) >= 0 )
             continue;
         if ( int( weOperatorsManagedIds.length() ) >= WE_MAX_MANAGED_OPERATORS )
             continue;
@@ -132,7 +150,18 @@ void WE_Operators_Reload()
         weOperatorsManagedNames.insertLast( WE_SanitizeField( WE_StripColors( WE_Trim( name ) ) ) );
         weOperatorsManagedClans.insertLast( WE_SanitizeField( WE_StripColors( WE_Trim( clan ) ) ) );
         weOperatorsManagedUnix.insertLast( added );
+        weOperatorsManagedGlobal.insertLast( isGlobal );
     }
+}
+
+void WE_Operators_Reload()
+{
+    WE_Operators_ClearManaged();
+    weOperatorsManagedLoaded = true;
+    // Global entries are loaded first so an identical ID has a deterministic
+    // primary display record; both grants remain separately removable.
+    WE_Operators_LoadScope( WE_OperatorsGlobalPath(), true );
+    WE_Operators_LoadScope( WE_OperatorsLocalPath(), false );
 }
 
 void WE_Operators_EnsureLoaded()
@@ -249,14 +278,31 @@ void WE_Operators_Apply( Client @client )
     WE_Operators_RefreshClient( client );
 }
 
-int WE_Operators_AddManaged( const String &in steamid, const String &in name,
-    const String &in clan )
+bool WE_Operators_CanManageGlobal( Client @client )
+{
+    if ( @client == null )
+        return false;
+    String steamid = WE_SteamId( client );
+    if ( steamid.len() == 0 )
+        return false;
+    int slot = client.playerNum;
+    bool appliedByWE = slot >= 0 && slot < maxClients && weOperatorsAppliedByWE[slot]
+        && weOperatorsAppliedIdentity[slot] == steamid;
+    if ( client.isOperator && !appliedByWE )
+        return true;
+    if ( WE_Operators_IsConfiguredSteamId( steamid ) )
+        return true;
+    return WE_Operators_IsGlobalManaged( steamid );
+}
+
+int WE_Operators_AddManagedScoped( const String &in steamid, const String &in name,
+    const String &in clan, bool isGlobal )
 {
     if ( !WE_ValidSteamId( steamid ) )
         return WE_OPERATORS_ADD_FAILED;
     WE_Operators_EnsureLoaded();
-    if ( WE_Operators_FindManaged( steamid ) >= 0
-        || WE_Operators_IsConfiguredSteamId( steamid ) )
+    if ( WE_Operators_IsConfiguredSteamId( steamid )
+        || WE_Operators_FindManaged( steamid ) >= 0 )
         return WE_OPERATORS_ADD_EXISTS;
     if ( int( weOperatorsManagedIds.length() ) >= WE_MAX_MANAGED_OPERATORS )
         return WE_OPERATORS_ADD_FULL;
@@ -268,12 +314,12 @@ int WE_Operators_AddManaged( const String &in steamid, const String &in name,
     fields[1] = cleanClan;
     fields[2] = WE_UnixTimestamp();
     String key = WE_OPERATORS_KEY_PREFIX + steamid;
-    if ( !WE_StoreSet( WE_OPERATORS_PATH, WE_OPERATORS_LOCK, key,
-        WE_Record_Join( fields ) ) )
+    String path = isGlobal ? WE_OperatorsGlobalPath() : WE_OperatorsLocalPath();
+    if ( !WE_StoreSet( path, WE_OPERATORS_LOCK, key, WE_Record_Join( fields ) ) )
         return WE_OPERATORS_ADD_FAILED;
-    if ( !WE_StoreFlushPath( WE_OPERATORS_PATH ) )
+    if ( !WE_StoreFlushPath( path ) )
     {
-        WE_StoreDiscardPending( WE_OPERATORS_PATH, key );
+        WE_StoreDiscardPending( path, key );
         WE_Operators_Reload();
         return WE_OPERATORS_ADD_FAILED;
     }
@@ -283,26 +329,38 @@ int WE_Operators_AddManaged( const String &in steamid, const String &in name,
     return WE_OPERATORS_ADD_OK;
 }
 
-bool WE_Operators_RemoveManaged( const String &in steamid )
+int WE_Operators_AddManaged( const String &in steamid, const String &in name,
+    const String &in clan )
+{
+    return WE_Operators_AddManagedScoped( steamid, name, clan, false );
+}
+
+bool WE_Operators_RemoveManagedScoped( const String &in steamid, bool isGlobal )
 {
     if ( !WE_ValidSteamId( steamid ) )
         return false;
     WE_Operators_EnsureLoaded();
-    if ( WE_Operators_FindManaged( steamid ) < 0 )
+    if ( WE_Operators_FindManagedScoped( steamid, isGlobal ) < 0 )
         return false;
 
     String key = WE_OPERATORS_KEY_PREFIX + steamid;
-    if ( !WE_StoreDelete( WE_OPERATORS_PATH, WE_OPERATORS_LOCK, key ) )
+    String path = isGlobal ? WE_OperatorsGlobalPath() : WE_OperatorsLocalPath();
+    if ( !WE_StoreDelete( path, WE_OPERATORS_LOCK, key ) )
         return false;
-    if ( !WE_StoreFlushPath( WE_OPERATORS_PATH ) )
+    if ( !WE_StoreFlushPath( path ) )
     {
-        WE_StoreDiscardPending( WE_OPERATORS_PATH, key );
+        WE_StoreDiscardPending( path, key );
         return false;
     }
 
     WE_Operators_Reload();
     WE_Operators_RefreshAllClients();
     return true;
+}
+
+bool WE_Operators_RemoveManaged( const String &in steamid )
+{
+    return WE_Operators_RemoveManagedScoped( steamid, false );
 }
 
 void WE_Operators_Init()

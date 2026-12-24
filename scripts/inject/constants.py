@@ -72,6 +72,7 @@ WE_MODULES = (
     "utils/pagination.as",
     "utils/string.as",
     "utils/files.as",
+    "storage/layout.as",
     "storage/locks.as",
     "storage/document.as",
     "storage/records.as",

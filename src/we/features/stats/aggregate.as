@@ -239,7 +239,7 @@ void WE_Stats_FlushSessionPlayers( WE_StatsSession @session )
         WE_StoreFlushPath( path );
     }
     if ( flushed.length() > 0 )
-        WE_StoreFlushPath( WE_STATS_INDEX_PATH );
+        WE_StoreFlushPath( WE_StatsIndexPath() );
 }
 
 // Commits an eligible session to overall and period summaries, writes detail

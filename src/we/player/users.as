@@ -5,7 +5,7 @@
 
 const int WE_MAX_RECENT_DISCONNECTS = 25;
 const int WE_RECENT_WORK_MAX = 128;
-const String WE_RECENT_DISCONNECTS_PATH = "warfork-extended/recent_disconnects.txt";
+String WE_RecentDisconnectsPath() { return WE_LocalPath( "recent_disconnects.txt" ); }
 const String WE_RECENT_DISCONNECTS_LOCK = "recent_disconnects";
 const String WE_RECENT_KEY_PREFIX = "recent_";
 
@@ -20,7 +20,7 @@ String WE_UserPath( const String &in steamid )
 {
     if ( !WE_ValidSteamId( steamid ) )
         return "";
-    return WE_ROOT + "users/" + steamid + ".txt";
+    return WE_LocalPath( "users/" + steamid + ".txt" );
 }
 
 bool WE_UserExists( const String &in steamid )
@@ -246,7 +246,7 @@ bool WE_RecentDisconnects_MergeAddBuffer( bool stampedNow )
     if ( weRecentAddCount <= 0 )
         return false;
 
-    String data = WE_StoreLoad( WE_RECENT_DISCONNECTS_PATH );
+    String data = WE_StoreLoad( WE_RecentDisconnectsPath() );
     WE_RecentDisconnects_ParseIntoWork( data );
 
     for ( int i = 0; i < weRecentAddCount; i++ )
@@ -298,17 +298,17 @@ bool WE_RecentDisconnects_MergeAddBuffer( bool stampedNow )
             }
         }
         if ( !retained )
-            WE_StoreDelete( WE_RECENT_DISCONNECTS_PATH, WE_RECENT_DISCONNECTS_LOCK, key );
+            WE_StoreDelete( WE_RecentDisconnectsPath(), WE_RECENT_DISCONNECTS_LOCK, key );
     }
 
     for ( int i = 0; i < keep; i++ )
     {
         if ( weRecentIds[i].len() == 0 )
             continue;
-        WE_StoreSet( WE_RECENT_DISCONNECTS_PATH, WE_RECENT_DISCONNECTS_LOCK,
+        WE_StoreSet( WE_RecentDisconnectsPath(), WE_RECENT_DISCONNECTS_LOCK,
             WE_RECENT_KEY_PREFIX + weRecentIds[i], "" + weRecentUnix[i] );
     }
-    return WE_StoreFlushPath( WE_RECENT_DISCONNECTS_PATH );
+    return WE_StoreFlushPath( WE_RecentDisconnectsPath() );
 }
 
 bool WE_RecentDisconnects_MergeOne( const String &in steamid )
@@ -340,7 +340,7 @@ bool WE_RecentDisconnects_IsKnown( const String &in steamid )
     if ( WE_UserExists( steamid ) )
         return true;
 
-    String data = WE_StoreLoad( WE_RECENT_DISCONNECTS_PATH );
+    String data = WE_StoreLoad( WE_RecentDisconnectsPath() );
     WE_RecentDisconnects_ParseIntoWork( data );
     return WE_RecentDisconnects_WorkContains( steamid );
 }
@@ -392,7 +392,7 @@ bool WE_ClientIsOnlineBySteamId( const String &in steamid )
 // Listed recents: newest first, skip empty / currently online, cap at WE_MAX_RECENT_DISCONNECTS.
 int WE_RecentDisconnects_LoadListed()
 {
-    String data = WE_StoreLoad( WE_RECENT_DISCONNECTS_PATH );
+    String data = WE_StoreLoad( WE_RecentDisconnectsPath() );
     if ( data.len() == 0 )
     {
         WE_RecentDisconnects_ClearWork();

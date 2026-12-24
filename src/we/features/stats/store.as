@@ -14,7 +14,7 @@ String WE_Stats_PlayerPath( const String &in steamid )
 {
     if ( !WE_ValidSteamId( steamid ) )
         return "";
-    return WE_STATS_PREFIX + "players/" + steamid + ".txt";
+    return WE_StatsPrefix() + "players/" + steamid + ".txt";
 }
 
 String WE_Stats_PlayerLock( const String &in steamid )
@@ -79,7 +79,7 @@ void WE_Stats_IndexEnsure( const String &in steamid, const String &in name )
     if ( known )
         return;
     weStatsIndexIds.insertLast( steamid );
-    WE_StoreSet( WE_STATS_INDEX_PATH, WE_STATS_INDEX_LOCK, "p_" + steamid,
+    WE_StoreSet( WE_StatsIndexPath(), WE_STATS_INDEX_LOCK, "p_" + steamid,
         WE_SanitizeField( WE_StripColors( name ) ) );
 }
 
@@ -459,7 +459,7 @@ void WE_Stats_LoadAll()
     weStatsMaintenanceCursor = 0;
     weStatsNextMaintenance = 0;
 
-    String indexData = WE_StoreLoad( WE_STATS_INDEX_PATH );
+    String indexData = WE_StoreLoad( WE_StatsIndexPath() );
     String line;
     uint pos = 0;
     while ( WE_NextLine( indexData, pos, line, pos ) )

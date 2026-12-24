@@ -303,7 +303,7 @@ bool WE_AdminUI_BuildBans( int page, WE_UI_Screen @screen )
     return true;
 }
 
-bool WE_AdminUI_BuildAdmins( int page, WE_UI_Screen @screen )
+bool WE_AdminUI_BuildAdmins( Client @client, int page, WE_UI_Screen @screen )
 {
     WE_Operators_Reload();
 
@@ -316,10 +316,13 @@ bool WE_AdminUI_BuildAdmins( int page, WE_UI_Screen @screen )
         String id = weOperatorsManagedIds[i];
         String display = WE_AdminUI_ResolveSteamDisplay( id,
             weOperatorsManagedNames[i], weOperatorsManagedClans[i] );
-        String source = WE_Operators_IsConfiguredSteamId( id ) ? "Config+Menu" : "Menu";
+        bool isGlobal = weOperatorsManagedGlobal[i];
+        String source = isGlobal ? "Global" : "Local";
+        if ( WE_Operators_IsConfiguredSteamId( id ) )
+            source += "+Config";
         ids.insertLast( id );
         labels.insertLast( "[" + source + "] " + display );
-        codes.insertLast( "m" );
+        codes.insertLast( isGlobal ? "g" : "l" );
     }
 
     String[] cvarIds;
@@ -352,7 +355,9 @@ bool WE_AdminUI_BuildAdmins( int page, WE_UI_Screen @screen )
     int end;
     page = WE_AdminUI_BeginPage( total, page, WE_ADMIN_UI_ADMIN_PAGE_SIZE,
         "Admins", screen, start, end );
-    screen.AddRow( "Add admin", "addadminMenu" );
+    screen.AddRow( "Add local admin", "addadminMenu" );
+    if ( WE_Operators_CanManageGlobal( client ) )
+        screen.AddRow( "Add global admin", "addglobaladminMenu" );
     for ( int i = start; i < end; i++ )
         screen.AddRow( labels[i], "admin " + codes[i] + " " + ids[i] );
 
@@ -361,8 +366,9 @@ bool WE_AdminUI_BuildAdmins( int page, WE_UI_Screen @screen )
     return true;
 }
 
-bool WE_AdminUI_BuildAddAdmin( int page, WE_UI_Screen @screen )
+bool WE_AdminUI_BuildAddAdmin( const String &in params, int page, WE_UI_Screen @screen )
 {
+    bool isGlobal = params == "g";
     array<Client@> eligible;
     for ( int i = 0; i < maxClients; i++ )
     {
@@ -379,12 +385,13 @@ bool WE_AdminUI_BuildAddAdmin( int page, WE_UI_Screen @screen )
     int start;
     int end;
     page = WE_AdminUI_BeginPage( int( eligible.length() ), page, WE_ADMIN_UI_PAGE_SIZE,
-        "Add admin", screen, start, end );
+        isGlobal ? "Add global admin" : "Add local admin", screen, start, end );
     for ( int i = start; i < end; i++ )
     {
         Client @other = @eligible[i];
         String label = "#" + ( i + 1 ) + " " + WE_ClientDisplayName( other );
-        screen.AddRow( label, "addadmin " + WE_AdminUI_TargetKey( other ) );
+        String suffix = isGlobal ? " g" : "";
+        screen.AddRow( label, "addadmin " + WE_AdminUI_TargetKey( other ) + suffix );
     }
     WE_AdminUI_AddPagerFor( screen, int( eligible.length() ), page, WE_ADMIN_UI_PAGE_SIZE );
     screen.AddRow( "Back", "back" );
@@ -542,7 +549,9 @@ bool WE_AdminUI_BuildConfirmAddAdmin( const String &in params, WE_UI_Screen @scr
         screen.AddRow( "Cancel", "addadminCancel" );
         return true;
     }
-    screen.title = "Add admin " + WE_ClientDisplayName( target ) + "?";
+    bool isGlobal = params.getToken( 3 ) == "g";
+    screen.title = "Add " + ( isGlobal ? "global" : "local" ) + " admin "
+        + WE_ClientDisplayName( target ) + "?";
     screen.AddRow( "Confirm add", "confirm" );
     screen.AddRow( "Cancel", "addadminCancel" );
     return true;
@@ -551,16 +560,19 @@ bool WE_AdminUI_BuildConfirmAddAdmin( const String &in params, WE_UI_Screen @scr
 bool WE_AdminUI_BuildConfirmRemoveAdmin( const String &in params, WE_UI_Screen @screen )
 {
     WE_Operators_EnsureLoaded();
-    int index = WE_Operators_FindManaged( params );
+    String steamid = params.getToken( 0 );
+    String scopeText = params.getToken( 1 );
+    bool isGlobal = scopeText == "g";
+    int index = WE_Operators_FindManagedScoped( steamid, isGlobal );
     if ( index < 0 )
     {
         screen.title = "Admin unavailable";
         screen.AddRow( "Cancel", "removeadminCancel" );
         return true;
     }
-    String display = WE_AdminUI_ResolveSteamDisplay( params,
+    String display = WE_AdminUI_ResolveSteamDisplay( steamid,
         weOperatorsManagedNames[index], weOperatorsManagedClans[index] );
-    screen.title = "Remove admin " + display + "?";
+    screen.title = "Remove " + ( isGlobal ? "global" : "local" ) + " admin " + display + "?";
     screen.AddRow( "Confirm remove", "confirm" );
     screen.AddRow( "Cancel", "removeadminCancel" );
     return true;
@@ -591,9 +603,9 @@ bool WE_AdminUI_Build( Client @client, const String &in node, const String &in p
     if ( node == "bans" )
         return WE_AdminUI_BuildBans( page, screen );
     if ( node == "admins" )
-        return WE_AdminUI_BuildAdmins( page, screen );
+        return WE_AdminUI_BuildAdmins( client, page, screen );
     if ( node == "addadmin" )
-        return WE_AdminUI_BuildAddAdmin( page, screen );
+        return WE_AdminUI_BuildAddAdmin( params, page, screen );
     if ( node == "player" )
         return WE_AdminUI_BuildPlayer( params, screen );
     if ( node == "team" )
@@ -703,6 +715,13 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         transition.Go( "addadmin", "", 1 );
         return;
     }
+    if ( action == "addglobaladminMenu" )
+    {
+        if ( !WE_Operators_CanManageGlobal( client ) )
+            return;
+        transition.Go( "addadmin", "g", 1 );
+        return;
+    }
     if ( action == "prev" ) { transition.Go( node, params, page > 1 ? page - 1 : 1 ); return; }
     if ( action == "next" ) { transition.Go( node, params, page + 1 ); return; }
     if ( action == "back" )
@@ -737,9 +756,9 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         String steamid = rest.getToken( 1 );
         if ( !WE_ValidSteamId( steamid ) )
             return;
-        if ( code == "m" )
+        if ( code == "g" || code == "l" )
         {
-            transition.Go( "confirmremoveadmin", steamid, page );
+            transition.Go( "confirmremoveadmin", steamid + " " + code, page );
             return;
         }
         if ( code == "c" || code == "e" )
@@ -796,7 +815,8 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         }
         if ( action != "confirm" )
             return;
-        String steamid = params;
+        String steamid = params.getToken( 0 );
+        bool isGlobal = params.getToken( 1 ) == "g";
         if ( !WE_ValidSteamId( steamid ) )
         {
             transition.Go( "admins", "", page, WE_MSG_ADMIN_MISSING );
@@ -807,13 +827,18 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
             transition.Done( WE_MSG_NO_SELF );
             return;
         }
+        if ( isGlobal && !WE_Operators_CanManageGlobal( client ) )
+        {
+            transition.Go( "admins", "", page, WE_MSG_STORAGE_FAILED );
+            return;
+        }
         WE_Operators_Reload();
-        if ( WE_Operators_FindManaged( steamid ) < 0 )
+        if ( WE_Operators_FindManagedScoped( steamid, isGlobal ) < 0 )
         {
             transition.Go( "admins", "", page, WE_MSG_ADMIN_MISSING );
             return;
         }
-        if ( !WE_Operators_RemoveManaged( steamid ) )
+        if ( !WE_Operators_RemoveManagedScoped( steamid, isGlobal ) )
         {
             transition.Done( WE_MSG_STORAGE_FAILED );
             return;
@@ -848,7 +873,13 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
             transition.Go( "admins", "", 1, WE_MSG_ADMIN_EXISTS );
             return;
         }
-        int result = WE_Operators_AddManaged( steamid, target.name, target.clanName );
+        bool isGlobal = params.getToken( 3 ) == "g";
+        if ( isGlobal && !WE_Operators_CanManageGlobal( client ) )
+        {
+            transition.Done( WE_MSG_STORAGE_FAILED );
+            return;
+        }
+        int result = WE_Operators_AddManagedScoped( steamid, target.name, target.clanName, isGlobal );
         if ( result == WE_OPERATORS_ADD_FULL )
         {
             transition.Done( WE_MSG_ADMIN_FULL );

@@ -2,6 +2,7 @@
 // state; Init_After() runs once the wrapped gametype has initialized.
 void WE_Init()
 {
+    WE_Layout_Init();
     WE_Locks_Register();
     WE_Theme_Init();
     WE_CoreCmds_Register();
@@ -33,12 +34,12 @@ void WE_Init()
 void WE_Preload_OnMapStart()
 {
     WE_Store_ClearCache();
-    WE_Store_Preload( WE_THEME_PATH );
-    WE_Store_Preload( WE_AWARDS_PATH );
-    WE_Store_Preload( WE_OPERATORS_PATH );
-    WE_Store_Preload( WE_BANLIST_PATH );
-    WE_Store_Preload( WE_RECENT_DISCONNECTS_PATH );
-    WE_Store_Preload( WE_STATS_INDEX_PATH );
+    WE_Store_Preload( WE_ThemePath() );
+    WE_Store_Preload( WE_AwardsPath() );
+    WE_Store_Preload( WE_OperatorsGlobalPath() );
+    WE_Store_Preload( WE_BanListPath() );
+    WE_Store_Preload( WE_RecentDisconnectsPath() );
+    WE_Store_Preload( WE_StatsIndexPath() );
 }
 
 void WE_Init_After()
@@ -51,4 +52,5 @@ void WE_Init_After()
     WE_Awards_Init();
     WE_Stats_Init();
     G_Print( WE_MSG_INIT_PREFIX + WE_VERSION + WE_MSG_INIT_SUFFIX );
+    G_Print( "WE storage server id: " + WE_Layout_ServerId() + "\n" );
 }

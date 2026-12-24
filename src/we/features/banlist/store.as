@@ -2,7 +2,7 @@
 // Key format: ban_<steamid>=created~username~clan~byName~bySteam~reason.
 
 const int WE_MAX_BANS = 256;
-const String WE_BANLIST_PATH = "warfork-extended/banlist.txt";
+String WE_BanListPath() { return WE_GlobalPath( "banlist.txt" ); }
 const String WE_BANLIST_LOCK = "banlist";
 const String WE_BANLIST_PREFIX = "ban_";
 
@@ -90,7 +90,7 @@ bool WE_BanList_ParseDocumentLine( const String &in line )
 void WE_BanList_Reload()
 {
     WE_BanList_Clear();
-    String data = WE_StoreLoad( WE_BANLIST_PATH );
+    String data = WE_StoreLoad( WE_BanListPath() );
 
     String line;
     uint pos = 0;
@@ -142,11 +142,11 @@ int WE_BanList_AddSteam( Client @actor, const String &in steamid,
 
     String key = WE_BANLIST_PREFIX + steamid;
     int index = weBanListCount - 1;
-    if ( !WE_StoreSet( WE_BANLIST_PATH, WE_BANLIST_LOCK, key, WE_BanList_EncodeRecord( index ) ) )
+    if ( !WE_StoreSet( WE_BanListPath(), WE_BANLIST_LOCK, key, WE_BanList_EncodeRecord( index ) ) )
         return WE_BANLIST_ADD_FAILED;
-    if ( !WE_StoreFlushPath( WE_BANLIST_PATH ) )
+    if ( !WE_StoreFlushPath( WE_BanListPath() ) )
     {
-        WE_StoreDiscardPending( WE_BANLIST_PATH, key );
+        WE_StoreDiscardPending( WE_BanListPath(), key );
         WE_BanList_Reload();
         return WE_BANLIST_ADD_FAILED;
     }
@@ -169,11 +169,11 @@ bool WE_BanList_RemoveIndex( int index )
         return false;
     String steamid = weBanListSteamId[index];
     String key = WE_BANLIST_PREFIX + steamid;
-    if ( !WE_StoreDelete( WE_BANLIST_PATH, WE_BANLIST_LOCK, key ) )
+    if ( !WE_StoreDelete( WE_BanListPath(), WE_BANLIST_LOCK, key ) )
         return false;
-    if ( !WE_StoreFlushPath( WE_BANLIST_PATH ) )
+    if ( !WE_StoreFlushPath( WE_BanListPath() ) )
     {
-        WE_StoreDiscardPending( WE_BANLIST_PATH, key );
+        WE_StoreDiscardPending( WE_BanListPath(), key );
         return false;
     }
 

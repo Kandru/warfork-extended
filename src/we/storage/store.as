@@ -250,93 +250,82 @@ void WE_Store_RemovePendingPath( const String &in path )
     }
 }
 
-// Merge all pending keys for one file under one lock. On failure changes stay
-// queued so map end or a later critical flush can retry without losing data.
+// Commit every listed document under one lock acquisition. Every document is
+// re-read from disk and merged with the queued operations only after the lock
+// is held, so updates committed by the previous holder are never overwritten.
+bool WE_Store_CommitPaths( array<String> @paths )
+{
+    if ( @paths == null || paths.length() == 0 )
+        return true;
+
+    if ( !WE_Lock_Acquire() )
+        return false;
+
+    array<String> committedPaths;
+    array<String> committedData;
+    bool ok = true;
+
+    for ( uint i = 0; i < paths.length(); i++ )
+    {
+        String path = paths[i];
+        if ( path.len() == 0 || !WE_Store_PendingHasPath( path ) )
+            continue;
+
+        String data = "";
+        WE_LoadFile( path, data );
+        data = WE_Store_ApplyPending( path, data );
+        if ( !G_WriteFile( path, data ) )
+        {
+            ok = false;
+            continue;
+        }
+        committedPaths.insertLast( path );
+        committedData.insertLast( data );
+    }
+
+    WE_Lock_Release();
+
+    // Apply cache/pending updates after the commit so the in-memory overlay
+    // matches exactly what reached disk, including on a partial batch failure.
+    for ( uint i = 0; i < committedPaths.length(); i++ )
+    {
+        WE_Store_RemovePendingPath( committedPaths[i] );
+        WE_Store_SetDoc( committedPaths[i], committedData[i] );
+    }
+    return ok;
+}
+
 bool WE_StoreFlushPath( const String &in path )
 {
     if ( path.len() == 0 || !WE_Store_PendingHasPath( path ) )
         return true;
-
-    String lockName = "";
-    for ( int i = 0; i < weStorePendingCount; i++ )
-    {
-        if ( weStorePath[i] == path )
-        {
-            lockName = weStoreLock[i];
-            break;
-        }
-    }
-    if ( lockName.len() == 0 )
-        return false;
-
-    if ( !WE_TryLock( lockName ) )
-        return false;
-
-    String data = "";
-    WE_LoadFile( path, data );
-    data = WE_Store_ApplyPending( path, data );
-    if ( !G_WriteFile( path, data ) )
-    {
-        WE_Unlock( lockName );
-        return false;
-    }
-    WE_Unlock( lockName );
-    WE_Store_RemovePendingPath( path );
-    // Keep the cached document identical to the merged file on disk.
-    WE_Store_SetDoc( path, data );
-    return true;
-}
-
-bool WE_StoreFlushPathAttempted( array<String> @attempted, const String &in path )
-{
-    if ( @attempted == null )
-        return false;
-    for ( uint i = 0; i < attempted.length(); i++ )
-    {
-        if ( attempted[i] == path )
-            return true;
-    }
-    return false;
+    array<String> paths;
+    paths.insertLast( path );
+    return WE_Store_CommitPaths( paths );
 }
 
 bool WE_StoreFlushAll()
 {
-    bool ok = true;
-    array<String> attempted;
-    while ( true )
-    {
-        weStoreFlushPathCount = 0;
-        for ( int i = 0; i < weStorePendingCount; i++ )
-        {
-            String path = weStorePath[i];
-            bool seen = false;
-            for ( int p = 0; p < weStoreFlushPathCount; p++ )
-            {
-                if ( weStoreFlushPaths[p] == path )
-                {
-                    seen = true;
-                    break;
-                }
-            }
-            if ( seen || WE_StoreFlushPathAttempted( attempted, path ) )
-                continue;
-            if ( weStoreFlushPathCount >= WE_STORE_MAX_FLUSH_PATHS )
-                break;
-            weStoreFlushPaths[weStoreFlushPathCount] = path;
-            weStoreFlushPathCount++;
-        }
-        if ( weStoreFlushPathCount == 0 )
-            break;
+    if ( weStorePendingCount == 0 )
+        return true;
 
-        for ( int i = 0; i < weStoreFlushPathCount; i++ )
+    array<String> paths;
+    for ( int i = 0; i < weStorePendingCount; i++ )
+    {
+        String path = weStorePath[i];
+        bool seen = false;
+        for ( uint p = 0; p < paths.length(); p++ )
         {
-            String path = weStoreFlushPaths[i];
-            attempted.insertLast( path );
-            if ( !WE_StoreFlushPath( path ) )
-                ok = false;
+            if ( paths[p] == path )
+            {
+                seen = true;
+                break;
+            }
         }
+        if ( !seen )
+            paths.insertLast( path );
     }
-    return ok;
+    return WE_Store_CommitPaths( paths );
 }
 
 void WE_Store_ApplyQueuedOp( const String &in path, const String &in key,
@@ -549,19 +538,21 @@ String WE_StoreGet( const String &in path, const String &in key )
 }
 
 // Whole-document replacement is reserved for seeding and one-time migrations.
+// Pending changes for the same document are consumed only if the write works.
 bool WE_StoreReplace( const String &in path, const String &in lockName,
     const String &in content )
 {
     if ( path.len() == 0 || lockName.len() == 0 )
         return false;
-    if ( !WE_StoreFlushPath( path ) )
-        return false;
-    if ( !WE_TryLock( lockName ) )
+    if ( !WE_Lock_Acquire() )
         return false;
     bool ok = G_WriteFile( path, content );
-    WE_Unlock( lockName );
+    WE_Lock_Release();
     if ( ok )
+    {
+        WE_Store_RemovePendingPath( path );
         WE_Store_SetDoc( path, content );
+    }
     return ok;
 }
 
@@ -570,15 +561,17 @@ bool WE_StoreAppend( const String &in path, const String &in lockName,
 {
     if ( path.len() == 0 || lockName.len() == 0 || content.len() == 0 )
         return false;
-    if ( !WE_TryLock( lockName ) )
+    if ( !WE_Lock_Acquire() )
         return false;
     bool ok = G_AppendToFile( path, content );
-    WE_Unlock( lockName );
+    WE_Lock_Release();
     if ( ok )
     {
         int idx = WE_Store_FindDoc( path );
         if ( idx >= 0 )
             weStoreDocData[idx] += content;
+        else
+            WE_Store_SetDoc( path, content );
     }
     return ok;
 }

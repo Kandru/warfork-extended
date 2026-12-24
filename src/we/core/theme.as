@@ -1,6 +1,6 @@
 // Console theme — role → S_COLOR_* via warfork-extended/theme.txt
 
-const String WE_THEME_PATH = "warfork-extended/theme.txt";
+String WE_ThemePath() { return WE_GlobalPath( "theme.txt" ); }
 const String WE_THEME_LOCK = "theme";
 
 const String WE_THEME_DEFAULT =
@@ -114,17 +114,17 @@ String WE_Theme_Prefix()
 
 void WE_Theme_SeedIfMissing()
 {
-    if ( WE_StoreExists( WE_THEME_PATH ) )
+    if ( WE_StoreExists( WE_ThemePath() ) )
         return;
-    WE_StoreReplace( WE_THEME_PATH, WE_THEME_LOCK, WE_THEME_DEFAULT );
+    WE_StoreReplace( WE_ThemePath(), WE_THEME_LOCK, WE_THEME_DEFAULT );
 }
 
 void WE_Theme_Load()
 {
     WE_Theme_ApplyDefaults();
 
-    WE_StoreReload( WE_THEME_PATH );
-    String data = WE_StoreLoad( WE_THEME_PATH );
+    WE_StoreReload( WE_ThemePath() );
+    String data = WE_StoreLoad( WE_ThemePath() );
     if ( data.len() == 0 )
         return;
 
@@ -149,7 +149,7 @@ void WE_Theme_Load()
 
     if ( !found )
     {
-        WE_StoreReplace( WE_THEME_PATH, WE_THEME_LOCK, WE_THEME_DEFAULT );
+        WE_StoreReplace( WE_ThemePath(), WE_THEME_LOCK, WE_THEME_DEFAULT );
         WE_Theme_ApplyDefaults();
     }
 }

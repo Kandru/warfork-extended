@@ -1,6 +1,6 @@
 void WE_Test_LoadAwardsText( const String &in text )
 {
-    WE_Fake_FSSeed( WE_AWARDS_PATH, text );
+    WE_Fake_FSSeed( WE_AwardsPath(), text );
     WE_Awards_Load();
 }
 
@@ -189,7 +189,7 @@ void test_award_grant_claims_and_removal_persist()
 void test_awards_load_user_on_join_during_warmup_and_flush_on_map_end()
 {
     String steam = "76561198000003001";
-    WE_Fake_FSSeed( WE_AWARDS_PATH,
+    WE_Fake_FSSeed( WE_AwardsPath(),
         "daily|1|day|Daily|Once a day|manual\n"
         "once|1|once|Once|Only once|manual\n" );
     WE_Fake_FSSeed( WE_UserPath( steam ), WE_Awards_Key( "once" ) + "=1\n" );
@@ -220,7 +220,7 @@ void test_awards_load_user_on_join_during_warmup_and_flush_on_map_end()
 
 void test_award_commands_grant_remove_and_list()
 {
-    WE_Fake_FSSeed( WE_AWARDS_PATH,
+    WE_Fake_FSSeed( WE_AwardsPath(),
         "daily|1|day|Daily|Once a day|manual\n"
         "second|1|always|Second|Another|manual\n" );
     GT_InitGametype();

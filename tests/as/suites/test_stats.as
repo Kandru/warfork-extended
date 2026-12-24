@@ -112,7 +112,7 @@ void test_stats_summary_codec_roundtrip_and_validation()
     fields[10] = "" + ( WE_STATS_COUNT + 1 );
     WE_Test_Assert( "oversized counter count rejected", @WE_Stats_DecodeSummary( WE_Record_Join( fields ) ) == null );
     WE_Test_EqualString( "summary player path", WE_Stats_PlayerPath( steam ),
-        WE_STATS_PREFIX + "players/" + steam + ".txt" );
+        WE_StatsPrefix() + "players/" + steam + ".txt" );
     WE_Test_EqualString( "summary player path invalid", WE_Stats_PlayerPath( "../bad" ), "" );
 }
 
@@ -341,7 +341,7 @@ void test_stats_preloads_indexed_players_at_map_start()
     summary.scope = WE_STATS_SCOPE_ALL;
     summary.updated = 100;
     summary.counters[WE_STATS_KILLS] = 7;
-    WE_Fake_FSSeed( WE_STATS_INDEX_PATH, "p_" + steam + "=Alice\n" );
+    WE_Fake_FSSeed( WE_StatsIndexPath(), "p_" + steam + "=Alice\n" );
     WE_Fake_FSSeed( path, summaryKey + "=" + WE_Stats_EncodeSummary( summary ) + "\n" );
 
     GT_InitGametype();

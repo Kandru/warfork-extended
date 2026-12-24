@@ -145,7 +145,7 @@ void test_admin_ui_bans_active_sorted_format_and_confirm()
             + "~P" + i + "~~Op~" + opid + "~cheat\n";
     }
     data += "ban_notasteamid=999~Bad~~Op~" + opid + "~cheat\n";
-    WE_Fake_FSSeed( WE_BANLIST_PATH, data );
+    WE_Fake_FSSeed( WE_BanListPath(), data );
 
     GT_Command( op, "we_admin", "", 0 );
     WE_UI_Session@ session = @WE_UI_SessionGet( op, false );
@@ -177,7 +177,7 @@ void test_admin_ui_bans_active_sorted_format_and_confirm()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmunban", "confirmunbanCancel" ),
         "cancel unban" );
     WE_Test_Contains( "cancel returns to bans", WE_Fake_LastCommand(), "mecu \"Bans 1/2\"" );
-    WE_Test_Contains( "cancel leaves ban stored", WE_Fake_FSGet( WE_BANLIST_PATH ), "ban_" + newest + "=" );
+    WE_Test_Contains( "cancel leaves ban stored", WE_Fake_FSGet( WE_BanListPath() ), "ban_" + newest + "=" );
 
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bans", "unban " + newest ),
         "reopen unban confirm" );
@@ -189,7 +189,7 @@ void test_admin_ui_bans_active_sorted_format_and_confirm()
     AdminUITest_ClickToken( op, @confirmToken, "confirm unban" );
     WE_Test_Contains( "unban done message", WE_Fake_Messages(), WE_MSG_UNBAN_DONE );
     WE_Test_Contains( "unban refreshes count", WE_Fake_LastCommand(), "mecu \"Bans 1/1\"" );
-    WE_Test_NotContains( "unban removed record", WE_Fake_FSGet( WE_BANLIST_PATH ), "ban_" + newest + "=" );
+    WE_Test_NotContains( "unban removed record", WE_Fake_FSGet( WE_BanListPath() ), "ban_" + newest + "=" );
     String nextNewestLabel = WE_FormatUnixDate( 1690000800 ) + " - P8";
     WE_Test_Contains( "next newest becomes first row", WE_Fake_LastCommand(), "\"" + nextNewestLabel + "\"" );
 
@@ -214,7 +214,7 @@ void test_admin_ui_admin_grant_persist_and_remove()
     WE_UI_Session@ session = @WE_UI_SessionGet( op, false );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "admins" ), "open admins" );
     String admins = WE_Fake_LastCommand();
-    WE_Test_Contains( "admins lists add action", admins, "\"Add admin\"" );
+    WE_Test_Contains( "admins lists add action", admins, "\"Add local admin\"" );
     WE_Test_Contains( "admins lists configured operator", admins, "[Config] " + configured );
     WE_Test_Contains( "admins lists engine operator", admins, "[Engine] Op" );
     WE_Test_NotContains( "admins omits non-operator", admins, "Kalle" );
@@ -227,41 +227,41 @@ void test_admin_ui_admin_grant_persist_and_remove()
     AdminUITest_ClickToken( op, AdminUITest_FindByPrefix( session, "addadmin", "addadmin " ),
         "select candidate" );
     WE_Test_Contains( "add admin confirm title", WE_Fake_LastCommand(),
-        "mecu \"Add admin [kandru] Kalle?\"" );
+        "mecu \"Add local admin [kandru] Kalle?\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmaddadmin", "addadminCancel" ),
         "cancel add admin" );
-    WE_Test_Contains( "add admin cancel returns list", WE_Fake_LastCommand(), "mecu \"Add admin 1/1\"" );
+    WE_Test_Contains( "add admin cancel returns list", WE_Fake_LastCommand(), "mecu \"Add local admin 1/1\"" );
 
     AdminUITest_ClickToken( op, AdminUITest_FindByPrefix( session, "addadmin", "addadmin " ),
         "reselect candidate" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmaddadmin", "confirm" ),
         "confirm add admin" );
     WE_Test_Contains( "grant message", WE_Fake_Messages(), WE_MSG_ADMIN_GRANTED );
-    WE_Test_Contains( "stored admin record", WE_Fake_FSGet( WE_OPERATORS_PATH ), "admin_" + targetId + "=" );
+    WE_Test_Contains( "stored admin record", WE_Fake_FSGet( WE_OperatorsLocalPath() ), "admin_" + targetId + "=" );
     WE_Test_Assert( "target becomes managed admin", WE_Operators_IsManaged( targetId ) );
     WE_Test_Assert( "target becomes operator", WE_IsOperator( target ) );
     WE_Test_Assert( "target applies operator flag", target.isOperator );
     String grantedScreen = WE_Fake_LastCommand();
-    WE_Test_Contains( "admins screen shows menu label", grantedScreen, "[Menu] [kandru] Kalle" );
+    WE_Test_Contains( "admins screen shows menu label", grantedScreen, "[Local] [kandru] Kalle" );
 
     WE_Operators_Reload();
     WE_Test_Assert( "managed admin survives reload", WE_Operators_IsManaged( targetId ) );
     WE_Test_Assert( "target remains operator after reload", WE_IsOperator( target ) );
 
-    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "admin m " + targetId ),
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "admin l " + targetId ),
         "open remove admin" );
     WE_Test_Contains( "remove admin confirm title", WE_Fake_LastCommand(),
-        "mecu \"Remove admin [kandru] Kalle?\"" );
+        "mecu \"Remove local admin [kandru] Kalle?\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmremoveadmin", "removeadminCancel" ),
         "cancel remove admin" );
     WE_Test_Contains( "remove admin cancel returns list", WE_Fake_LastCommand(), "mecu \"Admins 1/1\"" );
 
-    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "admin m " + targetId ),
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "admin l " + targetId ),
         "reopen remove admin" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmremoveadmin", "confirm" ),
         "confirm remove admin" );
     WE_Test_Contains( "remove message", WE_Fake_Messages(), WE_MSG_ADMIN_REMOVED );
-    WE_Test_NotContains( "removed admin key gone", WE_Fake_FSGet( WE_OPERATORS_PATH ), "admin_" + targetId + "=" );
+    WE_Test_NotContains( "removed admin key gone", WE_Fake_FSGet( WE_OperatorsLocalPath() ), "admin_" + targetId + "=" );
     WE_Test_Assert( "target no longer managed", !WE_Operators_IsManaged( targetId ) );
     WE_Test_Assert( "target no longer operator", !WE_IsOperator( target ) );
     WE_Test_Assert( "target operator flag revoked", !target.isOperator );
@@ -349,13 +349,13 @@ void test_admin_ui_admin_readonly_self_guard_and_storage_failures()
     String targetId = "76561198000010301";
     String configured = "76561198000010302";
     we_operators.string = configured;
-    WE_Fake_FSSeed( WE_OPERATORS_PATH, "admin_" + opid + "=Op~~1700000000\n" );
+    WE_Fake_FSSeed( WE_OperatorsLocalPath(), "admin_" + opid + "=Op~~1700000000\n" );
 
     GT_Command( op, "we_admin", "", 0 );
     WE_UI_Session@ session = @WE_UI_SessionGet( op, false );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "admins" ), "open admins" );
     String admins = WE_Fake_LastCommand();
-    WE_Test_Contains( "seeded managed self shown", admins, "[Menu] Op" );
+    WE_Test_Contains( "seeded managed self shown", admins, "[Local] Op" );
     WE_Test_Contains( "configured admin shown", admins, "[Config] " + configured );
 
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "admin c " + configured ),
@@ -366,39 +366,71 @@ void test_admin_ui_admin_readonly_self_guard_and_storage_failures()
         "back from admin info" );
     WE_Test_Contains( "admin info back returns to admins", WE_Fake_LastCommand(), "mecu \"Admins 1/1\"" );
 
-    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "admin m " + opid ),
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "admin l " + opid ),
         "open self removal" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmremoveadmin", "confirm" ),
         "confirm self removal" );
     WE_Test_Contains( "self admin removal refused", WE_Fake_Messages(), WE_MSG_NO_SELF );
-    WE_Test_Contains( "self admin record retained", WE_Fake_FSGet( WE_OPERATORS_PATH ),
+    WE_Test_Contains( "self admin record retained", WE_Fake_FSGet( WE_OperatorsLocalPath() ),
         "admin_" + opid + "=" );
 
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "addadminMenu" ),
         "open add admin for failure" );
     AdminUITest_ClickToken( op, AdminUITest_FindByPrefix( session, "addadmin", "addadmin " ),
         "select target for failure" );
-    WE_Fake_FSFailWritesFor( WE_OPERATORS_PATH );
+    WE_Fake_FSFailWritesFor( WE_OperatorsLocalPath() );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmaddadmin", "confirm" ),
         "confirm failing add" );
     WE_Test_Contains( "add failure reports storage", WE_Fake_Messages(), WE_MSG_STORAGE_FAILED );
     WE_Test_Assert( "failed add leaves target non-operator", !WE_IsOperator( target ) );
-    WE_Test_NotContains( "failed add leaves no key", WE_Fake_FSGet( WE_OPERATORS_PATH ),
+    WE_Test_NotContains( "failed add leaves no key", WE_Fake_FSGet( WE_OperatorsLocalPath() ),
         "admin_" + targetId + "=" );
     WE_Fake_FSClearFailures();
 
-    WE_Fake_FSSeed( WE_OPERATORS_PATH,
+    WE_Fake_FSSeed( WE_OperatorsLocalPath(),
         "admin_" + opid + "=Op~~1700000000\nadmin_" + targetId + "=Kalle~~1700000001\n" );
     WE_Operators_Reload();
     WE_Operators_RefreshAllClients();
     WE_Test_Assert( "seeded target becomes operator", WE_IsOperator( target ) );
     WE_Test_Assert( "seeded target flag applied", target.isOperator );
 
-    WE_Fake_FSFailWritesFor( WE_OPERATORS_PATH );
+    WE_Fake_FSFailWritesFor( WE_OperatorsLocalPath() );
     WE_Test_Assert( "failing remove returns false", !WE_Operators_RemoveManaged( targetId ) );
     WE_Test_Assert( "failed remove retains managed record", WE_Operators_IsManaged( targetId ) );
     WE_Test_Assert( "failed remove retains operator flag", target.isOperator );
-    WE_Test_Contains( "failed remove file unchanged", WE_Fake_FSGet( WE_OPERATORS_PATH ),
+    WE_Test_Contains( "failed remove file unchanged", WE_Fake_FSGet( WE_OperatorsLocalPath() ),
         "admin_" + targetId + "=" );
     WE_Fake_FSClearFailures();
+}
+
+void test_admin_grants_global_and_local_scopes()
+{
+    GT_InitGametype();
+    Client @owner = WE_Fake_AddClient( 0, "Owner", "76561198000020001", TEAM_ALPHA );
+    owner.isOperator = true;
+    Client @local = WE_Fake_AddClient( 1, "Local", "76561198000020002", TEAM_ALPHA );
+    String localId = WE_SteamId( local );
+    WE_Fake_FSSeed( WE_OperatorsLocalPath(), "admin_" + localId + "=Local~~1700000000\n" );
+    WE_Operators_Reload();
+    WE_Operators_RefreshClient( local );
+    WE_Test_Assert( "owner can manage global grants", WE_Operators_CanManageGlobal( owner ) );
+    WE_Test_Assert( "locally granted admin cannot manage global grants",
+        !WE_Operators_CanManageGlobal( local ) );
+
+    String both = "76561198000020003";
+    WE_Fake_FSSeed( WE_OperatorsGlobalPath(), "admin_" + both + "=Both~~1700000000\n" );
+    WE_Fake_FSSeed( WE_OperatorsLocalPath(), "admin_" + both + "=Both~~1700000001\n" );
+    WE_Operators_Reload();
+    WE_Test_Assert( "global grant loaded", WE_Operators_IsGlobalManaged( both ) );
+    WE_Test_Assert( "local grant loaded separately", WE_Operators_FindManagedScoped( both, false ) >= 0 );
+    WE_Test_Assert( "remove local grant", WE_Operators_RemoveManagedScoped( both, false ) );
+    WE_Test_Assert( "local grant gone", WE_Operators_FindManagedScoped( both, false ) < 0 );
+    WE_Test_Assert( "global grant remains", WE_Operators_IsGlobalManaged( both ) );
+    WE_Test_Assert( "removed global grant", WE_Operators_RemoveManagedScoped( both, true ) );
+    WE_Test_Assert( "no grant remains", !WE_Operators_IsManaged( both ) );
+
+    we_operators.string = "76561198000020004";
+    WE_Test_Assert( "config grant cannot be added as managed",
+        WE_Operators_AddManagedScoped( "76561198000020004", "Cfg", "", false ) == WE_OPERATORS_ADD_EXISTS );
+    we_operators.string = "";
 }

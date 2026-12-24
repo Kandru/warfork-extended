@@ -26,7 +26,7 @@ const int WE_MAX_RPN = 32;
 const int WE_MAX_LINE_FIELDS = 6;
 const int WE_MAX_CATALOG_ERRORS = 24;
 const uint WE_AWARDS_THINK_MS = 500;
-const String WE_AWARDS_PATH = "warfork-extended/awards.txt";
+String WE_AwardsPath() { return WE_GlobalPath( "awards.txt" ); }
 const String WE_AWARD_KEY_PREFIX = "award_";
 const String WE_AWARD_CLAIM_KEY_PREFIX = "awardclaim_";
 const int WE_AWARD_ITEM_TAG_MAX = 64;
@@ -1514,8 +1514,8 @@ void WE_Awards_Load()
 {
     WE_Awards_ClearCatalog();
 
-    WE_StoreReload( WE_AWARDS_PATH );
-    String data = WE_StoreLoad( WE_AWARDS_PATH );
+    WE_StoreReload( WE_AwardsPath() );
+    String data = WE_StoreLoad( WE_AwardsPath() );
     String line;
     uint pos = 0;
     int lineNo = 0;
@@ -1532,7 +1532,7 @@ void WE_Awards_Load()
 
 void WE_Awards_SeedIfMissing()
 {
-    if ( WE_StoreExists( WE_AWARDS_PATH ) )
+    if ( WE_StoreExists( WE_AwardsPath() ) )
         return;
-    WE_StoreReplace( WE_AWARDS_PATH, "awards", WE_AWARDS_DEFAULT );
+    WE_StoreReplace( WE_AwardsPath(), "awards", WE_AWARDS_DEFAULT );
 }

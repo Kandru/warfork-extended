@@ -65,8 +65,8 @@ const int WE_STATS_MAX_HISTORY = 64;
 
 const String WE_STATS_SCOPE_ALL = "all";
 const String WE_STATS_SCOPE_PERIOD = "period";
-const String WE_STATS_PREFIX = "warfork-extended/stats/";
-const String WE_STATS_INDEX_PATH = "warfork-extended/stats/index.txt";
+String WE_StatsPrefix() { return WE_LocalPath( "stats/" ); }
+String WE_StatsIndexPath() { return WE_LocalPath( "stats/index.txt" ); }
 const String WE_STATS_INDEX_LOCK = "stats_index";
 
 class WE_StatsRaceBest

@@ -2,12 +2,11 @@
 // Keeps the established comma-separated line format for tool compatibility;
 // storage supplies the lock and append operation.
 
-const String WE_REPORT_PATH = "warfork-extended/report.txt";
+String WE_ReportPath() { return WE_LocalPath( "report.txt" ); }
 const uint WE_REPORT_COOLDOWN_SEC = 60;
 const uint WE_REPORT_REASON_MIN_LEN = 3;
 const int WE_MAX_REPORT_COOLDOWNS = 64;
 
-Cvar we_sv_hostname( "sv_hostname", "", 0 );
 
 String[] weReportCdKey( WE_MAX_REPORT_COOLDOWNS );
 uint[] weReportCdUntil( WE_MAX_REPORT_COOLDOWNS );
@@ -111,7 +110,7 @@ bool WE_Report_Add( Client @actor, Client @target, const String &in reason )
         + ", " + reason
         + "\n";
 
-    if ( !WE_StoreAppend( WE_REPORT_PATH, "report", line ) )
+    if ( !WE_StoreAppend( WE_ReportPath(), "report", line ) )
         return false;
 
     WE_Report_MarkCooldown( actor );

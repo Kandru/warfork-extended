@@ -1,3 +1,52 @@
+void test_storage_lease_record_ttl_and_conditional_release()
+{
+    we_net_ip.string = "10.0.0.1";
+    we_net_port.string = "44400";
+    WE_Fake_SetUnix( 100 );
+    WE_Fake_FSSeed( WE_StorageLockPath(),
+        "token=other\nacquired=100\nexpires=102\n" );
+    WE_Test_Assert( "active foreign lease blocks acquisition", !WE_Lock_Acquire() );
+
+    WE_Fake_SetUnix( 102 );
+    WE_Test_Assert( "expired lease can be replaced", WE_Lock_Acquire() );
+    String first = WE_DocGet( WE_Fake_FSGet( WE_StorageLockPath() ), "token" );
+    WE_Test_Assert( "new token differs from foreign token", first != "other" );
+    WE_Test_EqualString( "lease stores expiry", WE_DocGet(
+        WE_Fake_FSGet( WE_StorageLockPath() ), "expires" ), "104" );
+    WE_Test_Assert( "nested acquisition is reentrant", WE_Lock_Acquire() );
+    WE_Lock_Release();
+    WE_Test_Assert( "outer acquisition still held", WE_Lock_IsHeld() );
+    WE_Lock_Release();
+    WE_Test_EqualString( "release empties lock file", WE_Fake_FSGet( WE_StorageLockPath() ), "" );
+
+    WE_Fake_SetUnix( 200 );
+    WE_Test_Assert( "acquire again", WE_Lock_Acquire() );
+    WE_Fake_FSSeed( WE_StorageLockPath(), "token=newer\nacquired=200\nexpires=202\n" );
+    WE_Lock_Release();
+    WE_Test_Contains( "stale release does not clear newer lease",
+        WE_Fake_FSGet( WE_StorageLockPath() ), "token=newer" );
+}
+
+void test_store_batches_all_files_under_one_lease()
+{
+    String a = "warfork-extended/batch-a.txt";
+    String b = "warfork-extended/batch-b.txt";
+    WE_Fake_SetUnix( 300 );
+    WE_Fake_FSSeed( WE_StorageLockPath(), "token=other\nacquired=300\nexpires=302\n" );
+    WE_StoreSet( a, "batch", "k", "a" );
+    WE_StoreSet( b, "batch", "k", "b" );
+    WE_Test_Assert( "busy lock fails whole batch", !WE_StoreFlushAll() );
+    WE_Test_Assert( "no file written while another lease is active", !WE_Fake_FSExists( a ) );
+    WE_Test_Assert( "both documents remain queued", WE_Store_PendingHasPath( a )
+        && WE_Store_PendingHasPath( b ) );
+
+    WE_Fake_SetUnix( 302 );
+    WE_Test_Assert( "expired lease unblocks batch", WE_StoreFlushAll() );
+    WE_Test_EqualString( "first document committed", WE_DocGet( WE_Fake_FSGet( a ), "k" ), "a" );
+    WE_Test_EqualString( "second document committed", WE_DocGet( WE_Fake_FSGet( b ), "k" ), "b" );
+    WE_Test_EqualString( "lease cleared after batch", WE_Fake_FSGet( WE_StorageLockPath() ), "" );
+}
+
 void test_store_queue_overlay_and_sanitization()
 {
     String path = "warfork-extended/unit.txt";
@@ -65,73 +114,8 @@ void test_store_write_failure_keeps_pending_for_retry()
     WE_Test_EqualString( "retry wrote value", WE_DocGet( WE_Fake_FSGet( path ), "a" ), "2" );
 }
 
-void test_store_lock_contention_and_expiry()
-{
-    String path = "warfork-extended/locked.txt";
-    we_net_ip.string = "10.0.0.1";
-    we_net_port.string = "44400";
-    WE_Fake_SetUnix( 5000 );
-    WE_Fake_FSSeed( WE_LOCKS_PATH, "locked=5000@10.0.0.2:44400\n" );
-    WE_StoreSet( path, "locked", "k", "v" );
-    WE_Test_Assert( "other owner blocks flush", !WE_StoreFlushPath( path ) );
-    WE_Test_Assert( "pending remains while locked", WE_Store_PendingHasPath( path ) );
-    WE_Test_Assert( "file not written while locked", !WE_Fake_FSExists( path ) );
 
-    WE_Fake_SetUnix( 5001 );
-    WE_Test_Assert( "expired lock allows flush", WE_StoreFlushPath( path ) );
-    WE_Test_EqualString( "value committed after expiry", WE_DocGet( WE_Fake_FSGet( path ), "k" ), "v" );
-}
 
-void test_locks_parse_rebuild_and_release()
-{
-    String owner;
-    uint stamp = WE_Locks_ParseValue( " 123@host:1 ", owner );
-    WE_Test_EqualUInt( "lock timestamp", stamp, 123 );
-    WE_Test_EqualString( "lock owner", owner, "host:1" );
-    stamp = WE_Locks_ParseValue( "bad", owner );
-    WE_Test_EqualUInt( "malformed lock timestamp", stamp, 0 );
-    WE_Test_EqualString( "malformed lock owner", owner, "" );
-    WE_Test_EqualUInt( "negative-like malformed", WE_Locks_ParseValue( "x@y", owner ), 0 );
-
-    WE_Test_Assert( "active now", WE_Locks_IsActive( 100, 100 ) );
-    WE_Test_Assert( "expired after ttl", !WE_Locks_IsActive( 100, 101 ) );
-    WE_Test_Assert( "small future accepted", WE_Locks_IsActive( 102, 100 ) );
-    WE_Test_Assert( "too far future rejected", !WE_Locks_IsActive( 103, 100 ) );
-    WE_Test_Assert( "zero inactive", !WE_Locks_IsActive( 0, 100 ) );
-
-    we_net_ip.string = "10.0.0.1";
-    we_net_port.string = "44400";
-    String data = "mine=100@10.0.0.1:44400\nother=100@10.0.0.2:44400\nold=1@10.0.0.3:44400\ndrop=100@10.0.0.4:44400\nmalformed\n";
-    String rebuilt = WE_Locks_Rebuild( data, "drop", true, 100 );
-    WE_Test_NotContains( "own lock released", rebuilt, "mine=" );
-    WE_Test_NotContains( "named lock dropped", rebuilt, "drop=" );
-    WE_Test_NotContains( "stale lock dropped", rebuilt, "old=" );
-    WE_Test_Contains( "other active lock kept", rebuilt, "other=100@10.0.0.2:44400\n" );
-    WE_Test_NotContains( "malformed line dropped", rebuilt, "malformed" );
-}
-
-void test_locks_acquire_unlock_and_release_all()
-{
-    we_net_ip.string = "10.0.0.1";
-    we_net_port.string = "44400";
-    WE_Fake_SetUnix( 7000 );
-    WE_Fake_FSSeed( WE_LOCKS_PATH, "other=7000@10.0.0.2:44400\n" );
-    WE_Test_Assert( "acquire free lock", WE_TryLock( "mine" ) );
-    String data = WE_Fake_FSGet( WE_LOCKS_PATH );
-    WE_Test_Contains( "lock line written", data, "mine=7000@10.0.0.1:44400\n" );
-    WE_Test_Contains( "other line preserved", data, "other=7000@10.0.0.2:44400\n" );
-    WE_Test_Assert( "other lock still blocks", !WE_TryLock( "other" ) );
-    WE_Test_Assert( "own lock is reentrant", WE_TryLock( "mine" ) );
-    WE_Test_Assert( "invalid lock name rejected", !WE_TryLock( "bad/name" ) );
-
-    WE_Unlock( "mine" );
-    WE_Test_NotContains( "unlock removes own lock", WE_Fake_FSGet( WE_LOCKS_PATH ), "mine=" );
-    WE_Test_Contains( "unlock keeps other", WE_Fake_FSGet( WE_LOCKS_PATH ), "other=7000@10.0.0.2:44400\n" );
-    WE_TryLock( "mine" );
-    WE_Locks_ReleaseAll();
-    WE_Test_NotContains( "release all removes mine", WE_Fake_FSGet( WE_LOCKS_PATH ), "mine=" );
-    WE_Test_Contains( "release all keeps other", WE_Fake_FSGet( WE_LOCKS_PATH ), "other=7000@10.0.0.2:44400\n" );
-}
 
 void test_store_replace_and_append_roundtrips()
 {
@@ -154,12 +138,12 @@ void test_named_kv_documents()
     WE_Test_EqualString( "kv filename strips txt", WE_KvFileName( "clan-stats.TXT" ), "clan-stats" );
     WE_Test_EqualString( "kv filename rejects traversal", WE_KvFileName( "../evil" ), "" );
     WE_Test_EqualString( "kv filename rejects empty", WE_KvFileName( "" ), "" );
-    WE_Test_EqualString( "kv filepath", WE_KvFilePath( "stats.txt" ), "warfork-extended/kv/stats.txt" );
+    WE_Test_EqualString( "kv filepath", WE_KvFilePath( "stats.txt" ), WE_GlobalPath( "kv/stats.txt" ) );
     WE_Test_EqualString( "kv filepath invalid", WE_KvFilePath( "a/b" ), "" );
 
     WE_KvFileSet( "stats", "wins", "4" );
     WE_Test_EqualString( "kv immediate get", WE_KvFileGet( "stats.txt", "wins" ), "4" );
-    WE_Test_EqualString( "kv file flushed", WE_DocGet( WE_Fake_FSGet( "warfork-extended/kv/stats.txt" ), "wins" ), "4" );
+    WE_Test_EqualString( "kv file flushed", WE_DocGet( WE_Fake_FSGet( WE_GlobalPath( "kv/stats.txt" ) ), "wins" ), "4" );
     WE_Test_EqualString( "kv missing key", WE_KvFileGet( "stats", "nope" ), "" );
     WE_KvFileSet( "../bad", "wins", "9" );
     WE_Test_EqualString( "kv invalid name ignored", WE_KvFileGet( "stats", "wins" ), "4" );
@@ -173,7 +157,7 @@ void test_named_kv_documents()
 void test_player_data_api_prefix_validation_and_flush()
 {
     String steam = "76561198000000002";
-    String path = "warfork-extended/users/" + steam + ".txt";
+    String path = WE_LocalPath( "users/" + steam + ".txt" );
     WE_Test_EqualString( "player key prefix", WE_PlayerDataKey( "score" ), "cust_score" );
     WE_Test_EqualString( "player key avoids double prefix", WE_PlayerDataKey( "cust_score" ), "cust_score" );
     WE_Test_EqualString( "player key rejects junk", WE_PlayerDataKey( "!!" ), "" );
@@ -236,4 +220,48 @@ void test_store_document_and_discard_pending()
     WE_Test_EqualString( "other key stays", WE_StoreGet( path, "b" ), "2" );
     WE_Test_Assert( "discard missing false", !WE_StoreDiscardPending( path, "a" ) );
     WE_Test_EqualInt( "scan cap exists", WE_STORE_MAX_PENDING > 0 ? 1 : 0, 1 );
+}
+
+void test_layout_server_ids_and_global_local_paths()
+{
+    we_sv_hostname.string = "^1EU Server";
+    we_net_port.string = "44400";
+    we_server_id.string = "";
+    WE_Layout_Init();
+    String generated = WE_Layout_ServerId();
+    WE_Test_Assert( "generated ID starts with hostname slug", generated.substr( 0, 2 ) == "eu" );
+    WE_Test_Assert( "generated ID is valid", WE_Layout_ValidServerId( generated ) );
+    WE_Test_Assert( "generated ID rejects separators", !WE_Layout_ValidServerId( "../bad" ) );
+    WE_Test_Assert( "generated ID rejects dots", !WE_Layout_ValidServerId( "a.b" ) );
+    WE_Test_Assert( "generated ID rejects leading punctuation", !WE_Layout_ValidServerId( "-bad" ) );
+    WE_Test_Assert( "generated ID rejects overlong IDs", !WE_Layout_ValidServerId(
+        "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopq" ) );
+
+    WE_Fake_SetUnix( 900 );
+    WE_Test_EqualString( "local path carries server ID", WE_LocalPath( "users/x.txt" ),
+        "warfork-extended/servers/" + generated + "/users/x.txt" );
+    WE_Test_EqualString( "global path has no server ID", WE_GlobalPath( "banlist.txt" ),
+        "warfork-extended/global/banlist.txt" );
+
+    we_server_id.string = "eu-east-2";
+    WE_Layout_Init();
+    WE_Test_EqualString( "explicit valid ID selected", WE_Layout_ServerId(), "eu-east-2" );
+    WE_Test_EqualString( "path follows explicit ID", WE_LocalPath( "kv/a.txt" ),
+        "warfork-extended/servers/eu-east-2/kv/a.txt" );
+
+    WE_Fake_SetUnix( 1000 );
+    we_server_id.string = "one";
+    WE_Layout_Init();
+    WE_KvLocalSet( "shared-name", "value", "from-one" );
+    WE_KvGlobalSet( "global-name", "value", "everyone" );
+    we_server_id.string = "two";
+    WE_Layout_Init();
+    WE_KvLocalSet( "shared-name", "value", "from-two" );
+    WE_Test_EqualString( "local KV isolated by server ID", WE_KvLocalGet( "shared-name", "value" ), "from-two" );
+    WE_Test_EqualString( "global KV shared between servers", WE_KvGlobalGet( "global-name", "value" ), "everyone" );
+    we_server_id.string = "one";
+    WE_Layout_Init();
+    WE_Test_EqualString( "first server retains its local KV", WE_KvLocalGet( "shared-name", "value" ), "from-one" );
+    WE_Test_Assert( "invalid KV scope rejected", WE_KvFilePathScoped( "a", 99 ) == "" );
+    WE_Test_Assert( "local KV rejects traversal", !WE_KvLocalSet( "../evil", "k", "v" ) );
 }
