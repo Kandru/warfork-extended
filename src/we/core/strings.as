@@ -1,6 +1,12 @@
 // English UI strings
 
 const String WE_MSG_ADMIN_REQUIRED = S_COLOR_RED + "Operator privileges required.\n";
+const String WE_MSG_ADMIN_GRANTED = S_COLOR_GREEN + "Admin permissions granted.\n";
+const String WE_MSG_ADMIN_REMOVED = S_COLOR_GREEN + "Admin permissions removed.\n";
+const String WE_MSG_ADMIN_FULL = S_COLOR_RED + "Admin list is full.\n";
+const String WE_MSG_ADMIN_EXISTS = S_COLOR_YELLOW + "Player is already an admin.\n";
+const String WE_MSG_ADMIN_MISSING = S_COLOR_YELLOW + "That admin is no longer present.\n";
+const String WE_MSG_ADMIN_NO_STEAM = S_COLOR_RED + "Target has no steam_id (ignored).\n";
 const String WE_MSG_NO_SELF = S_COLOR_RED + "You cannot do that to yourself.\n";
 const String WE_MSG_BAN_DISABLED = S_COLOR_YELLOW + "Ban list disabled (we_feature_banlist 0).\n";
 const String WE_MSG_WEAPON_DISABLED = S_COLOR_YELLOW + "Weapon feature disabled (we_feature_weapon 0).\n";
@@ -38,6 +44,7 @@ const String WE_MSG_UNBAN_USAGE = "usage: we_unban <index>\n";
 const String WE_MSG_UNBAN_NONE = "No players banned.\n";
 const String WE_MSG_UNBAN_DONE = S_COLOR_GREEN + "Unbanned.\n";
 const String WE_MSG_UNBAN_BAD_INDEX = S_COLOR_RED + "Invalid ban index.\n";
+const String WE_MSG_UNBAN_GONE = S_COLOR_YELLOW + "That ban is no longer present.\n";
 
 const String WE_MSG_WEAPON_GIVE_USAGE = "usage: we_weaponGive <userid> <weaponid>\n";
 const String WE_MSG_WEAPON_REMOVE_USAGE = "usage: we_weaponRemove <userid> <weaponid>\n";

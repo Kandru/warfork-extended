@@ -18,7 +18,7 @@ disabled independently, and disabling a feature does not delete its stored data.
 |---------|------------------|-------------------|
 | Statistics | Server-wide and per-player leaderboards, per-mode ratings, overall and current-period totals, and per-map race bests through `we_stats` / `we_statistics`. | `we_feature_stats` (`1`) |
 | Persistent profiles | SteamID64-keyed player profiles, connection history, recent-disconnect lookup, and public player-data storage for custom gametypes. | Always available with `we_enabled` (`1`) |
-| Operator administration | Player lookup, kick, ban/unban, respawn, team changes, item management, and award administration. Operators are engine `op` clients or SteamIDs listed in `we_operators`. | `we_operators` (empty) |
+| Operator administration | Player lookup, kick, ban/unban, respawn, team changes, item management, award administration, and menu-managed admin grants. Operators are engine `op` clients, SteamIDs listed in `we_operators`, or menu-managed SteamIDs stored in `warfork-extended/admins.txt`. | `we_operators` (empty) |
 | Awards | A data-driven catalog of composable awards using event triggers, player facts, aggregates, and time windows. Awards can be granted once per player, every time, or at most once per round, map session, UTC hour/day/week/month. Operators can also grant or remove counts. | `we_feature_awards` (`1`), `awards.txt` |
 | Player reports | Players can report another player with a reason. Entries are appended to a report log and can be forwarded to Discord by the optional notifier. | `we_feature_report` (`1`) |
 | Discord report notifications | Optional Go tool that watches `report.txt` and posts new reports to Discord webhooks. | Optional, in [`tools/report-notify/`](tools/report-notify/) |
@@ -60,7 +60,7 @@ permissions.
 | `we_changeteam <userid> <team>` | Operator | Move a player to a joinable team. |
 | `we_awardGive <userid> <award_id>` | Operator | Grant a catalog award. |
 | `we_awardRemove <userid> <award_id>` | Operator | Remove one count of a catalog award. |
-| `we_admin` | Operator | Open the server-driven operator menu. |
+| `we_admin` | Operator | Open the server-driven operator menu. Nested screens have Back navigation; the menu manages active bans (newest first) and adds/removes UI-managed admins. |
 | `we_vote` | Everyone | Open the active end-of-match map vote. |
 
 Most player-targeted commands accept a player slot/userid or a unique,
@@ -127,6 +127,9 @@ set g_gametype "we_bomb"
   original rules.
 - `we_operators` is a comma-separated list of SteamID64 operators. Spaces and
   tabs are allowed. They receive the same privileges as engine `op` clients.
+  Admins granted through `we_admin` are stored separately in
+  `warfork-extended/admins.txt`; configured `we_operators` entries are
+  read-only in the menu.
 - Feature toggles use `we_feature_*` cvars; see the feature table for names and
   defaults. The framework does not rewrite your configuration files; you
   control all settings through server cvars.
@@ -194,6 +197,7 @@ data lives under `warfork-extended/`.
 | `warfork-extended/stats/index.txt` | The first player is added to statistics | Index of known SteamIDs and display names, used to load player documents. |
 | `warfork-extended/stats/players/<SteamID>.txt` | A player's session finishes or race performance is recorded | Overall, per-mode, and current-period summaries, bounded recent-session history, and per-map race bests. |
 | `warfork-extended/banlist.txt` | A ban is added or removed | Ban records keyed by SteamID. |
+| `warfork-extended/admins.txt` | Admin permissions are granted or removed through `we_admin` | Menu-managed operator SteamID records merged with `we_operators` and engine `op` status. |
 | `warfork-extended/recent_disconnects.txt` | A player disconnects | Bounded recent-player index used to target offline bans and shown in `we_ban` target lists. |
 | `warfork-extended/report.txt` | A player report is filed | Report log consumed by the optional notifier. The notifier truncates it after processing. |
 | `warfork-extended/awards.txt` | Initialization with awards enabled if missing; edited by server owners | Award catalog, seeded with the built-in defaults. |

@@ -3,7 +3,7 @@
 // Labels are inserted as innerRML, so titles/labels are restricted to a safe
 // printable ASCII set before rendering.
 
-const String WE_UI_TEXT_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _-.,:!?/+=()@";
+const String WE_UI_TEXT_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _-.,:!?/+=()@[]#";
 
 String WE_UI_CleanText( const String &in text, uint maxLen )
 {

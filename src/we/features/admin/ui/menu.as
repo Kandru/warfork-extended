@@ -3,7 +3,8 @@
 // calling the same domain APIs used by the console commands.
 
 const String WE_ADMIN_UI_PROVIDER = "admin";
-const int WE_ADMIN_UI_PAGE_SIZE = 8;
+const int WE_ADMIN_UI_PAGE_SIZE = 7;
+const int WE_ADMIN_UI_ADMIN_PAGE_SIZE = 6;
 const String WE_ADMIN_UI_REASON = "admin menu";
 
 bool WE_AdminUI_Allowed( Client @client )
@@ -48,6 +49,25 @@ String WE_AdminUI_TargetKey( Client @client )
     return client.playerNum + " " + steamTok + " " + hash;
 }
 
+String WE_AdminUI_TargetParams( Client @client, int originPage )
+{
+    if ( originPage < 1 )
+        originPage = 1;
+    return WE_AdminUI_TargetKey( client ) + " " + originPage;
+}
+
+int WE_AdminUI_TargetOriginPage( const String &in params )
+{
+    String tok = params.getToken( 3 );
+    if ( tok.len() > 0 && tok.isNumerical() )
+    {
+        int origin = tok.toInt();
+        if ( origin >= 1 )
+            return origin;
+    }
+    return 1;
+}
+
 Client @WE_AdminUI_Target( const String &in params )
 {
     String slotTok = params.getToken( 0 );
@@ -89,12 +109,105 @@ int WE_AdminUI_ClampPage( int page, int pages )
     return page;
 }
 
+String WE_AdminUI_FormatDisplay( const String &in name, const String &in clan,
+    const String &in fallback )
+{
+    String cleanName = WE_Trim( WE_StripColors( name ) );
+    String cleanClan = WE_Trim( WE_StripColors( clan ) );
+    if ( cleanName.len() == 0 )
+        cleanName = fallback;
+    if ( cleanClan.len() == 0 )
+        return cleanName;
+    return "[" + cleanClan + "] " + cleanName;
+}
+
+String WE_AdminUI_ResolveSteamDisplay( const String &in steamid, const String &in fallbackName,
+    const String &in fallbackClan )
+{
+    Client @online = @WE_FindClientBySteamId( steamid );
+    if ( @online != null )
+        return WE_ClientDisplayName( online );
+
+    String data;
+    if ( WE_UserLoad( steamid, data ) )
+    {
+        String name = WE_DocGet( data, "name" );
+        String clan = WE_DocGet( data, "clan" );
+        if ( name.len() > 0 || clan.len() > 0 )
+            return WE_AdminUI_FormatDisplay( name, clan, steamid );
+    }
+    if ( fallbackName.len() > 0 || fallbackClan.len() > 0 )
+        return WE_AdminUI_FormatDisplay( fallbackName, fallbackClan, steamid );
+    return steamid;
+}
+
+bool WE_AdminUI_ListContains( String[]@ values, const String &in value )
+{
+    if ( @values == null )
+        return false;
+    for ( uint i = 0; i < values.length(); i++ )
+    {
+        if ( values[i] == value )
+            return true;
+    }
+    return false;
+}
+
+uint WE_AdminUI_BanUnix( int index )
+{
+    if ( index < 0 || index >= weBanListCount )
+        return 0;
+    String value = weBanListUnix[index];
+    if ( value.len() > 0 && value.isNumerical() )
+        return uint( value.toInt() );
+    return 0;
+}
+
+bool WE_AdminUI_BanComesBefore( int first, int second )
+{
+    uint a = WE_AdminUI_BanUnix( first );
+    uint b = WE_AdminUI_BanUnix( second );
+    if ( a != b )
+        return a > b;
+    return first < second;
+}
+
+String WE_AdminUI_BanDisplay( int index )
+{
+    if ( index < 0 || index >= weBanListCount )
+        return "";
+    return WE_AdminUI_FormatDisplay( weBanListUsername[index], weBanListClan[index],
+        weBanListSteamId[index] );
+}
+
+String WE_AdminUI_BanLabel( int index )
+{
+    if ( index < 0 || index >= weBanListCount )
+        return "";
+    return WE_FormatUnixDate( WE_AdminUI_BanUnix( index ) ) + " - " + WE_AdminUI_BanDisplay( index );
+}
+
+bool WE_AdminUI_FindBanIndex( const String &in steamid, int &out result )
+{
+    result = -1;
+    for ( int i = 0; i < weBanListCount; i++ )
+    {
+        if ( weBanListSteamId[i] == steamid )
+        {
+            result = i;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool WE_AdminUI_BuildRoot( Client @client, WE_UI_Screen @screen )
 {
     screen.title = "Admin";
     screen.AddRow( "Players", "players" );
     if ( WE_BanList_Enabled() )
         screen.AddRow( "Banned players", "bans" );
+    screen.AddRow( "Admins", "admins" );
     return true;
 }
 
@@ -121,17 +234,37 @@ bool WE_AdminUI_BuildPlayers( Client @client, int page, WE_UI_Screen @screen )
     for ( int i = start; i < end; i++ )
     {
         Client @other = @listed[i];
-        String label = "[" + other.playerNum + "] " + WE_ClientDisplayName( other );
-        screen.AddRow( label, "pick " + WE_AdminUI_TargetKey( other ) );
+        String label = "#" + ( i + 1 ) + " " + WE_ClientDisplayName( other );
+        screen.AddRow( label, "pick " + WE_AdminUI_TargetParams( other, page ) );
     }
     WE_AdminUI_AddPager( screen, page, pages );
+    screen.AddRow( "Back", "back" );
     return true;
 }
 
 bool WE_AdminUI_BuildBans( int page, WE_UI_Screen @screen )
 {
     WE_BanList_Reload();
-    int total = weBanListSteamId.length();
+
+    array<int> active;
+    for ( int i = 0; i < weBanListCount; i++ )
+    {
+        if ( weBanListSteamId[i].len() > 0 )
+            active.insertLast( i );
+    }
+    for ( uint i = 1; i < active.length(); i++ )
+    {
+        int current = active[i];
+        int j = int( i ) - 1;
+        while ( j >= 0 && WE_AdminUI_BanComesBefore( current, active[j] ) )
+        {
+            active[j + 1] = active[j];
+            j--;
+        }
+        active[j + 1] = current;
+    }
+
+    int total = int( active.length() );
     int pages = ( total + WE_ADMIN_UI_PAGE_SIZE - 1 ) / WE_ADMIN_UI_PAGE_SIZE;
     if ( pages < 1 )
         pages = 1;
@@ -144,15 +277,112 @@ bool WE_AdminUI_BuildBans( int page, WE_UI_Screen @screen )
         end = total;
     for ( int i = start; i < end; i++ )
     {
-        String steamid = weBanListSteamId[i];
-        String label = "#" + i;
-        if ( weBanListUsername[i].len() > 0 )
-            label += " " + weBanListUsername[i];
-        else
-            label += " " + steamid;
-        screen.AddRow( label, "unban " + steamid );
+        int index = active[i];
+        String steamid = weBanListSteamId[index];
+        screen.AddRow( WE_AdminUI_BanLabel( index ), "unban " + steamid );
     }
     WE_AdminUI_AddPager( screen, page, pages );
+    screen.AddRow( "Back", "back" );
+    return true;
+}
+
+bool WE_AdminUI_BuildAdmins( int page, WE_UI_Screen @screen )
+{
+    WE_Operators_Reload();
+
+    array<String> ids;
+    array<String> labels;
+    array<String> codes;
+
+    for ( uint i = 0; i < weOperatorsManagedIds.length(); i++ )
+    {
+        String id = weOperatorsManagedIds[i];
+        String display = WE_AdminUI_ResolveSteamDisplay( id,
+            weOperatorsManagedNames[i], weOperatorsManagedClans[i] );
+        String source = WE_Operators_IsConfiguredSteamId( id ) ? "Config+Menu" : "Menu";
+        ids.insertLast( id );
+        labels.insertLast( "[" + source + "] " + display );
+        codes.insertLast( "m" );
+    }
+
+    String[] cvarIds;
+    WE_Operators_GetCvarSteamIds( cvarIds );
+    for ( uint i = 0; i < cvarIds.length(); i++ )
+    {
+        String id = cvarIds[i];
+        if ( WE_AdminUI_ListContains( ids, id ) )
+            continue;
+        ids.insertLast( id );
+        labels.insertLast( "[Config] " + WE_AdminUI_ResolveSteamDisplay( id, "", "" ) );
+        codes.insertLast( "c" );
+    }
+
+    for ( int i = 0; i < maxClients; i++ )
+    {
+        Client @other = @G_GetClient( i );
+        if ( !WE_ClientListed( other, true ) || !other.isOperator )
+            continue;
+        String id = WE_SteamId( other );
+        if ( id.len() == 0 || WE_AdminUI_ListContains( ids, id ) )
+            continue;
+        ids.insertLast( id );
+        labels.insertLast( "[Engine] " + WE_ClientDisplayName( other ) );
+        codes.insertLast( "e" );
+    }
+
+    int total = int( ids.length() );
+    int pages = ( total + WE_ADMIN_UI_ADMIN_PAGE_SIZE - 1 ) / WE_ADMIN_UI_ADMIN_PAGE_SIZE;
+    if ( pages < 1 )
+        pages = 1;
+    page = WE_AdminUI_ClampPage( page, pages );
+    screen.title = "Admins " + page + "/" + pages;
+    screen.AddRow( "Add admin", "addadminMenu" );
+
+    int start = ( page - 1 ) * WE_ADMIN_UI_ADMIN_PAGE_SIZE;
+    int end = start + WE_ADMIN_UI_ADMIN_PAGE_SIZE;
+    if ( end > total )
+        end = total;
+    for ( int i = start; i < end; i++ )
+        screen.AddRow( labels[i], "admin " + codes[i] + " " + ids[i] );
+
+    WE_AdminUI_AddPager( screen, page, pages );
+    screen.AddRow( "Back", "back" );
+    return true;
+}
+
+bool WE_AdminUI_BuildAddAdmin( int page, WE_UI_Screen @screen )
+{
+    array<Client@> eligible;
+    for ( int i = 0; i < maxClients; i++ )
+    {
+        Client @other = @G_GetClient( i );
+        if ( !WE_ClientListed( other, true ) )
+            continue;
+        if ( WE_IsOperator( other ) )
+            continue;
+        if ( WE_SteamId( other ).len() == 0 )
+            continue;
+        eligible.insertLast( @other );
+    }
+
+    int pages = ( int( eligible.length() ) + WE_ADMIN_UI_PAGE_SIZE - 1 ) / WE_ADMIN_UI_PAGE_SIZE;
+    if ( pages < 1 )
+        pages = 1;
+    page = WE_AdminUI_ClampPage( page, pages );
+    screen.title = "Add admin " + page + "/" + pages;
+
+    int start = ( page - 1 ) * WE_ADMIN_UI_PAGE_SIZE;
+    int end = start + WE_ADMIN_UI_PAGE_SIZE;
+    if ( end > int( eligible.length() ) )
+        end = eligible.length();
+    for ( int i = start; i < end; i++ )
+    {
+        Client @other = @eligible[i];
+        String label = "#" + ( i + 1 ) + " " + WE_ClientDisplayName( other );
+        screen.AddRow( label, "addadmin " + WE_AdminUI_TargetKey( other ) );
+    }
+    WE_AdminUI_AddPager( screen, page, pages );
+    screen.AddRow( "Back", "back" );
     return true;
 }
 
@@ -162,6 +392,7 @@ bool WE_AdminUI_BuildPlayer( const String &in params, WE_UI_Screen @screen )
     if ( @target == null )
     {
         screen.title = "Player unavailable";
+        screen.AddRow( "Back", "back" );
         return true;
     }
     screen.title = WE_ClientDisplayName( target );
@@ -174,6 +405,7 @@ bool WE_AdminUI_BuildPlayer( const String &in params, WE_UI_Screen @screen )
     screen.AddRow( "Remove award", "awardRemoveMenu" );
     screen.AddRow( "Kick", "kickMenu" );
     screen.AddRow( "Ban", "banMenu" );
+    screen.AddRow( "Back", "back" );
     return true;
 }
 
@@ -183,6 +415,7 @@ bool WE_AdminUI_BuildTeams( const String &in params, WE_UI_Screen @screen )
     if ( @target == null )
     {
         screen.title = "Player unavailable";
+        screen.AddRow( "Back", "back" );
         return true;
     }
     screen.title = "Team for " + WE_ClientDisplayName( target );
@@ -195,6 +428,7 @@ bool WE_AdminUI_BuildTeams( const String &in params, WE_UI_Screen @screen )
             continue;
         screen.AddRow( WE_StripColors( team.name ), "team " + t );
     }
+    screen.AddRow( "Back", "back" );
     return true;
 }
 
@@ -204,6 +438,7 @@ bool WE_AdminUI_BuildWeapons( const String &in params, int page, WE_UI_Screen @s
     if ( @target == null )
     {
         screen.title = "Player unavailable";
+        screen.AddRow( "Back", "back" );
         return true;
     }
 
@@ -233,6 +468,7 @@ bool WE_AdminUI_BuildWeapons( const String &in params, int page, WE_UI_Screen @s
     for ( int i = start; i < end; i++ )
         screen.AddRow( labels[i], "item " + tags[i] );
     WE_AdminUI_AddPager( screen, page, pages );
+    screen.AddRow( "Back", "back" );
     return true;
 }
 
@@ -242,6 +478,7 @@ bool WE_AdminUI_BuildAwards( const String &in params, int page, WE_UI_Screen @sc
     if ( @target == null )
     {
         screen.title = "Player unavailable";
+        screen.AddRow( "Back", "back" );
         return true;
     }
 
@@ -259,6 +496,7 @@ bool WE_AdminUI_BuildAwards( const String &in params, int page, WE_UI_Screen @sc
     for ( int i = start; i < end; i++ )
         screen.AddRow( weAwardTitle[i] + " (" + weAwardId[i] + ")", "award " + i );
     WE_AdminUI_AddPager( screen, page, pages );
+    screen.AddRow( "Back", "back" );
     return true;
 }
 
@@ -267,18 +505,17 @@ bool WE_AdminUI_BuildConfirm( const String &in node, const String &in params, WE
     if ( node == "confirmunban" )
     {
         String steamid = params;
-        String name = steamid;
+        int index = -1;
         WE_BanList_Reload();
-        for ( int i = 0; i < int( weBanListSteamId.length() ); i++ )
+        if ( WE_AdminUI_FindBanIndex( steamid, index ) )
         {
-            if ( weBanListSteamId[i] == steamid && weBanListUsername[i].len() > 0 )
-            {
-                name = weBanListUsername[i];
-                break;
-            }
+            screen.title = "Unban " + WE_AdminUI_BanDisplay( index ) + "?";
+            screen.AddRow( "Confirm unban", "confirm" );
         }
-        screen.title = "Unban " + name + "?";
-        screen.AddRow( "Confirm unban", "confirm" );
+        else
+        {
+            screen.title = "Ban unavailable";
+        }
         screen.AddRow( "Cancel", "confirmunbanCancel" );
         return true;
     }
@@ -287,6 +524,7 @@ bool WE_AdminUI_BuildConfirm( const String &in node, const String &in params, WE
     if ( @target == null )
     {
         screen.title = "Player unavailable";
+        screen.AddRow( "Back", "playerCancel" );
         return true;
     }
     if ( node == "confirmban" )
@@ -303,6 +541,52 @@ bool WE_AdminUI_BuildConfirm( const String &in node, const String &in params, WE
     return true;
 }
 
+bool WE_AdminUI_BuildConfirmAddAdmin( const String &in params, WE_UI_Screen @screen )
+{
+    Client @target = @WE_AdminUI_Target( params );
+    if ( @target == null )
+    {
+        screen.title = "Player unavailable";
+        screen.AddRow( "Cancel", "addadminCancel" );
+        return true;
+    }
+    screen.title = "Add admin " + WE_ClientDisplayName( target ) + "?";
+    screen.AddRow( "Confirm add", "confirm" );
+    screen.AddRow( "Cancel", "addadminCancel" );
+    return true;
+}
+
+bool WE_AdminUI_BuildConfirmRemoveAdmin( const String &in params, WE_UI_Screen @screen )
+{
+    WE_Operators_EnsureLoaded();
+    int index = WE_Operators_FindManaged( params );
+    if ( index < 0 )
+    {
+        screen.title = "Admin unavailable";
+        screen.AddRow( "Cancel", "removeadminCancel" );
+        return true;
+    }
+    String display = WE_AdminUI_ResolveSteamDisplay( params,
+        weOperatorsManagedNames[index], weOperatorsManagedClans[index] );
+    screen.title = "Remove admin " + display + "?";
+    screen.AddRow( "Confirm remove", "confirm" );
+    screen.AddRow( "Cancel", "removeadminCancel" );
+    return true;
+}
+
+bool WE_AdminUI_BuildAdminInfo( const String &in params, WE_UI_Screen @screen )
+{
+    String code = params.getToken( 0 );
+    String steamid = params.getToken( 1 );
+    String display = WE_AdminUI_ResolveSteamDisplay( steamid, "", "" );
+    if ( code == "c" )
+        screen.title = "Config admin: " + display;
+    else
+        screen.title = "Engine op: " + display;
+    screen.AddRow( "Back", "back" );
+    return true;
+}
+
 bool WE_AdminUI_Build( Client @client, const String &in node, const String &in params, int page, WE_UI_Screen @screen )
 {
     if ( !WE_AdminUI_Allowed( client ) )
@@ -314,6 +598,10 @@ bool WE_AdminUI_Build( Client @client, const String &in node, const String &in p
         return WE_AdminUI_BuildPlayers( client, page, screen );
     if ( node == "bans" )
         return WE_AdminUI_BuildBans( page, screen );
+    if ( node == "admins" )
+        return WE_AdminUI_BuildAdmins( page, screen );
+    if ( node == "addadmin" )
+        return WE_AdminUI_BuildAddAdmin( page, screen );
     if ( node == "player" )
         return WE_AdminUI_BuildPlayer( params, screen );
     if ( node == "team" )
@@ -324,6 +612,12 @@ bool WE_AdminUI_Build( Client @client, const String &in node, const String &in p
         return WE_AdminUI_BuildAwards( params, page, screen );
     if ( node == "confirmkick" || node == "confirmban" || node == "confirmunban" )
         return WE_AdminUI_BuildConfirm( node, params, screen );
+    if ( node == "confirmaddadmin" )
+        return WE_AdminUI_BuildConfirmAddAdmin( params, screen );
+    if ( node == "confirmremoveadmin" )
+        return WE_AdminUI_BuildConfirmRemoveAdmin( params, screen );
+    if ( node == "admininfo" )
+        return WE_AdminUI_BuildAdminInfo( params, screen );
     return false;
 }
 
@@ -340,6 +634,38 @@ int WE_AdminUI_ParseIntAfter( const String &in action, const String &in prefix, 
 void WE_AdminUI_PlayerFallback( WE_UI_Transition @transition, const String &in message )
 {
     transition.Go( "players", "", 1, message );
+}
+
+void WE_AdminUI_HandleBack( const String &in node, const String &in params, int page,
+    WE_UI_Transition @transition )
+{
+    if ( node == "player" )
+    {
+        transition.Go( "players", "", WE_AdminUI_TargetOriginPage( params ) );
+        return;
+    }
+    if ( node == "team" || node == "giveweapon" || node == "removeweapon"
+        || node == "giveaward" || node == "removeaward" )
+    {
+        transition.Go( "player", params, 1 );
+        return;
+    }
+    if ( node == "admins" || node == "bans" || node == "players" )
+    {
+        transition.Go( "root", "", 1 );
+        return;
+    }
+    if ( node == "addadmin" )
+    {
+        transition.Go( "admins", "", 1 );
+        return;
+    }
+    if ( node == "admininfo" )
+    {
+        transition.Go( "admins", "", page );
+        return;
+    }
+    transition.Go( "root", "", 1 );
 }
 
 void WE_AdminUI_Act( Client @client, const String &in node, const String &in params, int page,
@@ -361,8 +687,23 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         transition.Go( "bans", "", 1 );
         return;
     }
+    if ( action == "admins" )
+    {
+        transition.Go( "admins", "", 1 );
+        return;
+    }
+    if ( action == "addadminMenu" )
+    {
+        transition.Go( "addadmin", "", 1 );
+        return;
+    }
     if ( action == "prev" ) { transition.Go( node, params, page > 1 ? page - 1 : 1 ); return; }
     if ( action == "next" ) { transition.Go( node, params, page + 1 ); return; }
+    if ( action == "back" )
+    {
+        WE_AdminUI_HandleBack( node, params, page, transition );
+        return;
+    }
     if ( action.len() > 5 && action.substr( 0, 5 ) == "pick " )
     {
         transition.Go( "player", action.substr( 5 ), 1 );
@@ -371,6 +712,30 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
     if ( action.len() > 6 && action.substr( 0, 6 ) == "unban " )
     {
         transition.Go( "confirmunban", action.substr( 6 ), page );
+        return;
+    }
+    if ( action.len() > 9 && action.substr( 0, 9 ) == "addadmin " )
+    {
+        transition.Go( "confirmaddadmin", action.substr( 9 ), page );
+        return;
+    }
+    if ( action.len() > 6 && action.substr( 0, 6 ) == "admin " )
+    {
+        String rest = action.substr( 6 );
+        String code = rest.getToken( 0 );
+        String steamid = rest.getToken( 1 );
+        if ( !WE_ValidSteamId( steamid ) )
+            return;
+        if ( code == "m" )
+        {
+            transition.Go( "confirmremoveadmin", steamid, page );
+            return;
+        }
+        if ( code == "c" || code == "e" )
+        {
+            transition.Go( "admininfo", code + " " + steamid, page );
+            return;
+        }
         return;
     }
 
@@ -390,17 +755,9 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
             }
             WE_BanList_Reload();
             int found = -1;
-            for ( int i = 0; i < int( weBanListSteamId.length() ); i++ )
+            if ( !WE_AdminUI_FindBanIndex( params, found ) )
             {
-                if ( weBanListSteamId[i] == params )
-                {
-                    found = i;
-                    break;
-                }
-            }
-            if ( found < 0 )
-            {
-                transition.Go( "bans", "", 1, "That ban is no longer present." );
+                transition.Go( "bans", "", page, WE_MSG_UNBAN_GONE );
                 return;
             }
             if ( !WE_BanList_RemoveIndex( found ) )
@@ -408,8 +765,89 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
                 transition.Done( WE_MSG_STORAGE_FAILED );
                 return;
             }
-            transition.Go( "bans", "", 1, WE_MSG_UNBAN_DONE );
+            transition.Go( "bans", "", page, WE_MSG_UNBAN_DONE );
         }
+        return;
+    }
+
+    if ( node == "confirmremoveadmin" )
+    {
+        if ( action == "removeadminCancel" )
+        {
+            transition.Go( "admins", "", page );
+            return;
+        }
+        if ( action != "confirm" )
+            return;
+        String steamid = params;
+        if ( !WE_ValidSteamId( steamid ) )
+        {
+            transition.Go( "admins", "", page, WE_MSG_ADMIN_MISSING );
+            return;
+        }
+        if ( steamid == WE_SteamId( client ) )
+        {
+            transition.Done( WE_MSG_NO_SELF );
+            return;
+        }
+        WE_Operators_Reload();
+        if ( WE_Operators_FindManaged( steamid ) < 0 )
+        {
+            transition.Go( "admins", "", page, WE_MSG_ADMIN_MISSING );
+            return;
+        }
+        if ( !WE_Operators_RemoveManaged( steamid ) )
+        {
+            transition.Done( WE_MSG_STORAGE_FAILED );
+            return;
+        }
+        transition.Go( "admins", "", page, WE_MSG_ADMIN_REMOVED );
+        return;
+    }
+
+    if ( node == "confirmaddadmin" )
+    {
+        if ( action == "addadminCancel" )
+        {
+            transition.Go( "addadmin", "", page );
+            return;
+        }
+        if ( action != "confirm" )
+            return;
+        Client @target = @WE_AdminUI_Target( params );
+        if ( @target == null )
+        {
+            transition.Go( "addadmin", "", 1, "Target disconnected." );
+            return;
+        }
+        String steamid = WE_SteamId( target );
+        if ( steamid.len() == 0 )
+        {
+            transition.Go( "addadmin", "", 1, WE_MSG_ADMIN_NO_STEAM );
+            return;
+        }
+        if ( WE_IsOperator( target ) )
+        {
+            transition.Go( "admins", "", 1, WE_MSG_ADMIN_EXISTS );
+            return;
+        }
+        int result = WE_Operators_AddManaged( steamid, target.name, target.clanName );
+        if ( result == WE_OPERATORS_ADD_FULL )
+        {
+            transition.Done( WE_MSG_ADMIN_FULL );
+            return;
+        }
+        if ( result == WE_OPERATORS_ADD_FAILED )
+        {
+            transition.Done( WE_MSG_STORAGE_FAILED );
+            return;
+        }
+        if ( result == WE_OPERATORS_ADD_EXISTS )
+        {
+            transition.Go( "admins", "", 1, WE_MSG_ADMIN_EXISTS );
+            return;
+        }
+        transition.Go( "admins", "", 1, WE_MSG_ADMIN_GRANTED );
         return;
     }
 

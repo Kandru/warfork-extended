@@ -31,6 +31,7 @@ void WE_Init_After()
 {
     WE_Cmds_RegisterEngine();
     WE_Users_Init();
+    WE_Operators_Init();
     WE_BanList_Init();
     WE_Awards_Init();
     WE_Stats_Init();

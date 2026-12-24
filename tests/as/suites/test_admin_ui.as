@@ -1,0 +1,332 @@
+// Admin menu navigation, player labels, admin permissions, and ban list UI.
+
+WE_UI_Token@ AdminUITest_FindByAction( WE_UI_Session @session, const String &in node,
+    const String &in action )
+{
+    if ( @session == null )
+        return null;
+    WE_UI_Token@ found = null;
+    for ( uint i = 0; i < session.slots.length(); i++ )
+    {
+        WE_UI_Token@ token = @session.slots[i];
+        if ( @token == null )
+            continue;
+        if ( token.node != node || token.action != action )
+            continue;
+        if ( @found == null || token.id > found.id )
+            @found = @token;
+    }
+    return found;
+}
+
+WE_UI_Token@ AdminUITest_FindByPrefix( WE_UI_Session @session, const String &in node,
+    const String &in prefix )
+{
+    if ( @session == null )
+        return null;
+    WE_UI_Token@ found = null;
+    for ( uint i = 0; i < session.slots.length(); i++ )
+    {
+        WE_UI_Token@ token = @session.slots[i];
+        if ( @token == null )
+            continue;
+        if ( token.node != node || token.action.len() < prefix.len() )
+            continue;
+        if ( token.action.substr( 0, prefix.len() ) != prefix )
+            continue;
+        if ( @found == null || token.id > found.id )
+            @found = @token;
+    }
+    return found;
+}
+
+WE_UI_Token@ AdminUITest_FindPickBySteam( WE_UI_Session @session, const String &in steamid )
+{
+    if ( @session == null )
+        return null;
+    WE_UI_Token@ found = null;
+    for ( uint i = 0; i < session.slots.length(); i++ )
+    {
+        WE_UI_Token@ token = @session.slots[i];
+        if ( @token == null )
+            continue;
+        if ( token.node != "players" || token.action.len() < 5 )
+            continue;
+        if ( token.action.substr( 0, 5 ) != "pick " )
+            continue;
+        if ( !WE_ContainsIgnoreCase( token.action, steamid ) )
+            continue;
+        if ( @found == null || token.id > found.id )
+            @found = @token;
+    }
+    return found;
+}
+
+void AdminUITest_ClickToken( Client @client, WE_UI_Token @token, const String &in label )
+{
+    WE_Test_Assert( label + ": token exists", @token != null );
+    if ( @token == null )
+        return;
+    WE_UI_Cmd_Act( client, "" + token.id, 1 );
+}
+
+void test_admin_ui_back_navigation_and_player_labels()
+{
+    GT_InitGametype();
+    Client @op = WE_Fake_AddClient( 0, "Op", "76561198000010000", TEAM_ALPHA );
+    op.isOperator = true;
+    Client @target = WE_Fake_AddClient( 1, "^1Kalle", "76561198000010001", TEAM_BETA );
+    target.clanName = "kandru";
+    WE_Fake_AddClient( 2, "Bob", "76561198000010002", TEAM_ALPHA );
+    for ( int i = 3; i < 8; i++ )
+        WE_Fake_AddClient( i, "P" + i, "7656119800001000" + i, TEAM_ALPHA );
+
+    GT_Command( op, "we_admin", "", 0 );
+    WE_UI_Session@ session = @WE_UI_SessionGet( op, false );
+    WE_Test_Assert( "admin session exists", @session != null );
+    String root = WE_Fake_LastCommand();
+    WE_Test_Contains( "root lists players", root, "\"Players\"" );
+    WE_Test_Contains( "root lists bans", root, "\"Banned players\"" );
+    WE_Test_Contains( "root lists admins", root, "\"Admins\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "players" ), "open players" );
+    String players = WE_Fake_LastCommand();
+    WE_Test_Contains( "players page title", players, "mecu \"Players 1/2\"" );
+    WE_Test_Contains( "player ordinal and clan label", players, "\"#2 [kandru] Kalle\"" );
+    WE_Test_Contains( "player no-clan label", players, "\"#3 Bob\"" );
+    WE_Test_Contains( "players own label", players, "\"#1 Op\"" );
+    WE_Test_NotContains( "no empty clan brackets", players, "\"[]\"" );
+    WE_Test_Contains( "players has next page", players, "\"Next page\"" );
+    WE_Test_Contains( "players has back", players, "\"Back\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "players", "next" ), "next page" );
+    String playersPage2 = WE_Fake_LastCommand();
+    WE_Test_Contains( "second players page", playersPage2, "mecu \"Players 2/2\"" );
+    WE_Test_Contains( "global ordinal continues", playersPage2, "\"#8 P7\"" );
+    WE_Test_Contains( "second page has previous", playersPage2, "\"Previous page\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByPrefix( session, "players", "pick " ), "pick P7" );
+    WE_Test_Contains( "player details opened", WE_Fake_LastCommand(), "mecu \"P7\"" );
+    WE_Test_Contains( "player details has back", WE_Fake_LastCommand(), "\"Back\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "back" ), "back to players" );
+    WE_Test_Contains( "player back restores page", WE_Fake_LastCommand(), "mecu \"Players 2/2\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "players", "prev" ), "previous page" );
+    WE_Test_Contains( "back on first players page", WE_Fake_LastCommand(), "mecu \"Players 1/2\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindPickBySteam( session, "76561198000010001" ),
+        "pick target" );
+    WE_Test_Contains( "target details show clan label", WE_Fake_LastCommand(), "mecu \"[kandru] Kalle\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "giveMenu" ), "open weapons" );
+    WE_Test_Contains( "weapon submenu has back", WE_Fake_LastCommand(), "\"Back\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "giveweapon", "back" ), "back to player" );
+    WE_Test_Contains( "nested back returns to player", WE_Fake_LastCommand(), "mecu \"[kandru] Kalle\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "back" ), "back to first page" );
+    WE_Test_Contains( "nested back preserves origin page", WE_Fake_LastCommand(), "mecu \"Players 1/2\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "players", "back" ), "back to root" );
+    WE_Test_Contains( "players back returns to root", WE_Fake_LastCommand(), "mecu \"Admin\"" );
+}
+
+void test_admin_ui_bans_active_sorted_format_and_confirm()
+{
+    GT_InitGametype();
+    Client @op = WE_Fake_AddClient( 0, "Op", "76561198000010100", TEAM_ALPHA );
+    op.isOperator = true;
+    String opid = "76561198000010100";
+    String newest = "76561198000010101";
+    String older = "76561198000010102";
+
+    String data = "";
+    data += "ban_" + newest + "=1709164800~Kalle~kandru~Op~" + opid + "~cheat\n";
+    data += "ban_" + older + "=1700000000~Bob~~Op~" + opid + "~cheat\n";
+    for ( int i = 3; i <= 8; i++ )
+    {
+        String id = "7656119800001010" + i;
+        data += "ban_" + id + "=" + ( 1690000000 + i * 100 )
+            + "~P" + i + "~~Op~" + opid + "~cheat\n";
+    }
+    data += "ban_notasteamid=999~Bad~~Op~" + opid + "~cheat\n";
+    WE_Fake_FSSeed( WE_BANLIST_PATH, data );
+
+    GT_Command( op, "we_admin", "", 0 );
+    WE_UI_Session@ session = @WE_UI_SessionGet( op, false );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "bans" ), "open bans" );
+    String bans = WE_Fake_LastCommand();
+    WE_Test_Contains( "ban page count uses active count", bans, "mecu \"Bans 1/2\"" );
+    WE_Test_NotContains( "ban page count not array size", bans, "Bans 1/32" );
+    String newestLabel = WE_FormatUnixDate( 1709164800 ) + " - [kandru] Kalle";
+    String olderLabel = WE_FormatUnixDate( 1700000000 ) + " - Bob";
+    WE_Test_Contains( "newest ban formatted with clan", bans, "\"" + newestLabel + "\"" );
+    WE_Test_Contains( "older ban formatted without clan", bans, "\"" + olderLabel + "\"" );
+    WE_Test_NotContains( "bans never show empty clan", bans, "\"[]\"" );
+    WE_Test_Assert( "newest ban sorts before older",
+        WE_Test_FindText( bans, newestLabel ) < WE_Test_FindText( bans, olderLabel ) );
+    WE_Test_Contains( "bans have next page", bans, "\"Next page\"" );
+    WE_Test_Contains( "bans have back", bans, "\"Back\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bans", "next" ), "ban page 2" );
+    WE_Test_Contains( "second ban page", WE_Fake_LastCommand(), "mecu \"Bans 2/2\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bans", "prev" ), "ban page 1" );
+    WE_Test_Contains( "back to first ban page", WE_Fake_LastCommand(), "mecu \"Bans 1/2\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bans", "unban " + newest ),
+        "open unban confirm" );
+    String confirm = WE_Fake_LastCommand();
+    WE_Test_Contains( "unban title uses display", confirm, "mecu \"Unban [kandru] Kalle?\"" );
+    WE_Test_Contains( "unban confirm button", confirm, "\"Confirm unban\"" );
+    WE_Test_Contains( "unban cancel button", confirm, "\"Cancel\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmunban", "confirmunbanCancel" ),
+        "cancel unban" );
+    WE_Test_Contains( "cancel returns to bans", WE_Fake_LastCommand(), "mecu \"Bans 1/2\"" );
+    WE_Test_Contains( "cancel leaves ban stored", WE_Fake_FSGet( WE_BANLIST_PATH ), "ban_" + newest + "=" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bans", "unban " + newest ),
+        "reopen unban confirm" );
+    WE_UI_Token@ confirmToken = @AdminUITest_FindByAction( session, "confirmunban", "confirm" );
+    WE_Test_Assert( "confirm token exists", @confirmToken != null );
+    String staleConfirmId = "";
+    if ( @confirmToken != null )
+        staleConfirmId = "" + confirmToken.id;
+    AdminUITest_ClickToken( op, @confirmToken, "confirm unban" );
+    WE_Test_Contains( "unban done message", WE_Fake_Messages(), WE_MSG_UNBAN_DONE );
+    WE_Test_Contains( "unban refreshes count", WE_Fake_LastCommand(), "mecu \"Bans 1/1\"" );
+    WE_Test_NotContains( "unban removed record", WE_Fake_FSGet( WE_BANLIST_PATH ), "ban_" + newest + "=" );
+    String nextNewestLabel = WE_FormatUnixDate( 1690000800 ) + " - P8";
+    WE_Test_Contains( "next newest becomes first row", WE_Fake_LastCommand(), "\"" + nextNewestLabel + "\"" );
+
+    WE_Fake_Advance( 500 );
+    WE_UI_Cmd_Act( op, staleConfirmId, 1 );
+    WE_Test_Contains( "stale confirm reports gone", WE_Fake_Messages(), WE_MSG_UNBAN_GONE );
+}
+
+void test_admin_ui_admin_grant_persist_and_remove()
+{
+    GT_InitGametype();
+    Client @op = WE_Fake_AddClient( 0, "Op", "76561198000010200", TEAM_ALPHA );
+    op.isOperator = true;
+    Client @target = WE_Fake_AddClient( 1, "^1Kalle", "76561198000010201", TEAM_BETA );
+    target.clanName = "kandru";
+    String targetId = "76561198000010201";
+    String configured = "76561198000010202";
+    we_operators.string = configured;
+
+    WE_Test_Assert( "target starts non-operator", !WE_IsOperator( target ) );
+    GT_Command( op, "we_admin", "", 0 );
+    WE_UI_Session@ session = @WE_UI_SessionGet( op, false );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "admins" ), "open admins" );
+    String admins = WE_Fake_LastCommand();
+    WE_Test_Contains( "admins lists add action", admins, "\"Add admin\"" );
+    WE_Test_Contains( "admins lists configured operator", admins, "[Config] " + configured );
+    WE_Test_Contains( "admins lists engine operator", admins, "[Engine] Op" );
+    WE_Test_NotContains( "admins omits non-operator", admins, "Kalle" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "addadminMenu" ),
+        "open add admin" );
+    String addList = WE_Fake_LastCommand();
+    WE_Test_Contains( "add admin list labels target", addList, "\"#1 [kandru] Kalle\"" );
+    WE_Test_Contains( "add admin list has back", addList, "\"Back\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByPrefix( session, "addadmin", "addadmin " ),
+        "select candidate" );
+    WE_Test_Contains( "add admin confirm title", WE_Fake_LastCommand(),
+        "mecu \"Add admin [kandru] Kalle?\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmaddadmin", "addadminCancel" ),
+        "cancel add admin" );
+    WE_Test_Contains( "add admin cancel returns list", WE_Fake_LastCommand(), "mecu \"Add admin 1/1\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByPrefix( session, "addadmin", "addadmin " ),
+        "reselect candidate" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmaddadmin", "confirm" ),
+        "confirm add admin" );
+    WE_Test_Contains( "grant message", WE_Fake_Messages(), WE_MSG_ADMIN_GRANTED );
+    WE_Test_Contains( "stored admin record", WE_Fake_FSGet( WE_OPERATORS_PATH ), "admin_" + targetId + "=" );
+    WE_Test_Assert( "target becomes managed admin", WE_Operators_IsManaged( targetId ) );
+    WE_Test_Assert( "target becomes operator", WE_IsOperator( target ) );
+    WE_Test_Assert( "target applies operator flag", target.isOperator );
+    String grantedScreen = WE_Fake_LastCommand();
+    WE_Test_Contains( "admins screen shows menu label", grantedScreen, "[Menu] [kandru] Kalle" );
+
+    WE_Operators_Reload();
+    WE_Test_Assert( "managed admin survives reload", WE_Operators_IsManaged( targetId ) );
+    WE_Test_Assert( "target remains operator after reload", WE_IsOperator( target ) );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "admin m " + targetId ),
+        "open remove admin" );
+    WE_Test_Contains( "remove admin confirm title", WE_Fake_LastCommand(),
+        "mecu \"Remove admin [kandru] Kalle?\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmremoveadmin", "removeadminCancel" ),
+        "cancel remove admin" );
+    WE_Test_Contains( "remove admin cancel returns list", WE_Fake_LastCommand(), "mecu \"Admins 1/1\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "admin m " + targetId ),
+        "reopen remove admin" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmremoveadmin", "confirm" ),
+        "confirm remove admin" );
+    WE_Test_Contains( "remove message", WE_Fake_Messages(), WE_MSG_ADMIN_REMOVED );
+    WE_Test_NotContains( "removed admin key gone", WE_Fake_FSGet( WE_OPERATORS_PATH ), "admin_" + targetId + "=" );
+    WE_Test_Assert( "target no longer managed", !WE_Operators_IsManaged( targetId ) );
+    WE_Test_Assert( "target no longer operator", !WE_IsOperator( target ) );
+    WE_Test_Assert( "target operator flag revoked", !target.isOperator );
+}
+
+void test_admin_ui_admin_readonly_self_guard_and_storage_failures()
+{
+    GT_InitGametype();
+    Client @op = WE_Fake_AddClient( 0, "Op", "76561198000010300", TEAM_ALPHA );
+    op.isOperator = true;
+    Client @target = WE_Fake_AddClient( 1, "Kalle", "76561198000010301", TEAM_BETA );
+    String opid = "76561198000010300";
+    String targetId = "76561198000010301";
+    String configured = "76561198000010302";
+    we_operators.string = configured;
+    WE_Fake_FSSeed( WE_OPERATORS_PATH, "admin_" + opid + "=Op~~1700000000\n" );
+
+    GT_Command( op, "we_admin", "", 0 );
+    WE_UI_Session@ session = @WE_UI_SessionGet( op, false );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "admins" ), "open admins" );
+    String admins = WE_Fake_LastCommand();
+    WE_Test_Contains( "seeded managed self shown", admins, "[Menu] Op" );
+    WE_Test_Contains( "configured admin shown", admins, "[Config] " + configured );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "admin c " + configured ),
+        "inspect configured admin" );
+    WE_Test_Contains( "configured admin is read-only", WE_Fake_LastCommand(),
+        "mecu \"Config admin: " + configured + "\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admininfo", "back" ),
+        "back from admin info" );
+    WE_Test_Contains( "admin info back returns to admins", WE_Fake_LastCommand(), "mecu \"Admins 1/1\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "admin m " + opid ),
+        "open self removal" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmremoveadmin", "confirm" ),
+        "confirm self removal" );
+    WE_Test_Contains( "self admin removal refused", WE_Fake_Messages(), WE_MSG_NO_SELF );
+    WE_Test_Contains( "self admin record retained", WE_Fake_FSGet( WE_OPERATORS_PATH ),
+        "admin_" + opid + "=" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "addadminMenu" ),
+        "open add admin for failure" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByPrefix( session, "addadmin", "addadmin " ),
+        "select target for failure" );
+    WE_Fake_FSFailWritesFor( WE_OPERATORS_PATH );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmaddadmin", "confirm" ),
+        "confirm failing add" );
+    WE_Test_Contains( "add failure reports storage", WE_Fake_Messages(), WE_MSG_STORAGE_FAILED );
+    WE_Test_Assert( "failed add leaves target non-operator", !WE_IsOperator( target ) );
+    WE_Test_NotContains( "failed add leaves no key", WE_Fake_FSGet( WE_OPERATORS_PATH ),
+        "admin_" + targetId + "=" );
+    WE_Fake_FSClearFailures();
+
+    WE_Fake_FSSeed( WE_OPERATORS_PATH,
+        "admin_" + opid + "=Op~~1700000000\nadmin_" + targetId + "=Kalle~~1700000001\n" );
+    WE_Operators_Reload();
+    WE_Operators_RefreshAllClients();
+    WE_Test_Assert( "seeded target becomes operator", WE_IsOperator( target ) );
+    WE_Test_Assert( "seeded target flag applied", target.isOperator );
+
+    WE_Fake_FSFailWritesFor( WE_OPERATORS_PATH );
+    WE_Test_Assert( "failing remove returns false", !WE_Operators_RemoveManaged( targetId ) );
+    WE_Test_Assert( "failed remove retains managed record", WE_Operators_IsManaged( targetId ) );
+    WE_Test_Assert( "failed remove retains operator flag", target.isOperator );
+    WE_Test_Contains( "failed remove file unchanged", WE_Fake_FSGet( WE_OPERATORS_PATH ),
+        "admin_" + targetId + "=" );
+    WE_Fake_FSClearFailures();
+}
