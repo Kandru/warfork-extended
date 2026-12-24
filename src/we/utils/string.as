@@ -185,9 +185,40 @@ String WE_Trim( const String &in text )
     return v;
 }
 
+// Printable ASCII in lexical order. Bytes outside this set share one trailing
+// rank, which keeps the comparison a valid strict weak ordering.
+const String WE_STRING_ASCII_ORDER = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
+
 bool WE_EqualsIgnoreCase( const String &in a, const String &in b )
 {
     return a.tolower() == b.tolower();
+}
+
+uint WE_StringCharRank( const String &in ch )
+{
+    for ( uint i = 0; i < WE_STRING_ASCII_ORDER.len(); i++ )
+    {
+        if ( WE_STRING_ASCII_ORDER.substr( i, 1 ) == ch )
+            return i;
+    }
+    return WE_STRING_ASCII_ORDER.len();
+}
+
+bool WE_StringLess( const String &in a, const String &in b )
+{
+    uint common = a.len() < b.len() ? a.len() : b.len();
+    for ( uint i = 0; i < common; i++ )
+    {
+        String ac = a.substr( i, 1 );
+        String bc = b.substr( i, 1 );
+        if ( ac == bc )
+            continue;
+        uint ar = WE_StringCharRank( ac );
+        uint br = WE_StringCharRank( bc );
+        if ( ar != br )
+            return ar < br;
+    }
+    return a.len() < b.len();
 }
 
 bool WE_ContainsIgnoreCase( const String &in haystack, const String &in needle )

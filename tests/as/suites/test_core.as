@@ -25,6 +25,33 @@ void test_string_validation_helpers()
     WE_Test_EqualInt( "match ambiguous", WE_UniqueMatchKind( 2, 0 ), WE_MATCH_AMBIGUOUS );
 }
 
+void test_string_lexical_comparison()
+{
+    WE_Test_Assert( "equal strings are not less", !WE_StringLess( "same", "same" ) );
+    WE_Test_Assert( "empty is less than non-empty", WE_StringLess( "", "a" ) );
+    WE_Test_Assert( "non-empty is not less than empty", !WE_StringLess( "a", "" ) );
+    WE_Test_Assert( "empty equals empty", !WE_StringLess( "", "" ) );
+    WE_Test_Assert( "shorter prefix sorts first", WE_StringLess( "map", "map1" ) );
+    WE_Test_Assert( "longer prefix does not sort first", !WE_StringLess( "map1", "map" ) );
+    WE_Test_Assert( "lexical numeric suffix", WE_StringLess( "map10", "map2" ) );
+    WE_Test_Assert( "digits sort before uppercase", WE_StringLess( "9", "A" ) );
+    WE_Test_Assert( "uppercase sorts before lowercase", WE_StringLess( "Z", "a" ) );
+    WE_Test_Assert( "space sorts before punctuation", WE_StringLess( " ", "!" ) );
+    WE_Test_Assert( "quote sorts after exclamation", WE_StringLess( "!", "\"" ) );
+    WE_Test_Assert( "backslash sorts between brackets",
+        WE_StringLess( "[", "\\" ) && WE_StringLess( "\\", "]" ) );
+    WE_Test_Assert( "steam id lexical order", WE_StringLess(
+        "76561198000000010", "76561198000000020" ) );
+    WE_Test_Assert( "steam id lexical reverse", !WE_StringLess(
+        "76561198000000020", "76561198000000010" ) );
+    WE_Test_Assert( "unsupported byte sorts after printable", WE_StringLess( "a!", "a\t" ) );
+    WE_Test_Assert( "unsupported byte reverse is not less", !WE_StringLess( "a\t", "a!" ) );
+    WE_Test_Assert( "unsupported bytes compare equal", !WE_StringLess( "a\t", "a\n" )
+        && !WE_StringLess( "a\n", "a\t" ) );
+    WE_Test_Assert( "equal-rank bytes continue comparison", WE_StringLess( "a\tb", "a\nc" )
+        && !WE_StringLess( "a\nc", "a\tb" ) );
+}
+
 void test_print_chunking_respects_limit_and_newlines()
 {
     Client @client = WE_Fake_AddClient( 0, "Alice", "76561198000000001", TEAM_ALPHA );

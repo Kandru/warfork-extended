@@ -363,7 +363,7 @@ void WE_Stats_ShowCard( Client @client, const String &in mode, const String &in 
         {
             WE_StatsRaceBest@ current = playerBests[i];
             int j = int( i ) - 1;
-            while ( j >= 0 && current.map < playerBests[j].map )
+            while ( j >= 0 && WE_StringLess( current.map, playerBests[j].map ) )
             {
                 WE_StatsRaceBest@ previous = playerBests[j];
                 @playerBests[j + 1] = previous;
@@ -431,7 +431,7 @@ bool WE_Stats_RaceRecordBetter( WE_StatsRaceBest @a, WE_StatsRaceBest @b )
         return a.timeMs < b.timeMs;
     if ( a.updated != b.updated )
         return a.updated < b.updated;
-    return a.steamid < b.steamid;
+    return WE_StringLess( a.steamid, b.steamid );
 }
 
 bool WE_Stats_RaceRecordLive( WE_StatsRaceBest @record )

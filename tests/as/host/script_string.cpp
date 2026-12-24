@@ -126,12 +126,6 @@ bool equals(const ScriptString &a, const ScriptString &b) {
     return a.value == b.value;
 }
 
-int compare(const ScriptString &a, const ScriptString &b) {
-    if (a.value < b.value) return -1;
-    if (a.value > b.value) return 1;
-    return 0;
-}
-
 unsigned length(const ScriptString &s) {
     return static_cast<unsigned>(s.value.size());
 }
@@ -311,8 +305,8 @@ void RegisterWarforkString(asIScriptEngine *engine) {
                                        asFUNCTION(appendFloat), asCALL_CDECL_OBJFIRST), "append float");
     check(engine->RegisterObjectMethod("String", "bool opEquals(const String &in) const",
                                        asFUNCTION(equals), asCALL_CDECL_OBJFIRST), "equals");
-    check(engine->RegisterObjectMethod("String", "int opCmp(const String &in) const",
-                                       asFUNCTION(compare), asCALL_CDECL_OBJFIRST), "compare");
+    // Warfork's String exposes equality but no ordering operators. Do not
+    // register opCmp here: the compile gate must reject String <, >, <=, >=.
 
     check(engine->RegisterObjectMethod("String", "uint len() const",
                                        asFUNCTION(length), asCALL_CDECL_OBJFIRST), "len");

@@ -329,6 +329,63 @@ void test_stats_minimum_counts_humans_only_and_bots_are_ignored()
     WE_Test_EqualUInt( "two human participants", weStatsSession.participants.length(), 2 );
 }
 
+void test_stats_string_tiebreakers_and_sorting()
+{
+    String steamA = "76561198000000010";
+    String steamB = "76561198000000020";
+    String steamC = "76561198000000030";
+
+    WE_StatsRow@ a = WE_StatsRow();
+    a.steamid = steamA;
+    WE_StatsRow@ b = WE_StatsRow();
+    b.steamid = steamB;
+    WE_StatsRow@ c = WE_StatsRow();
+    c.steamid = steamC;
+    WE_Test_Assert( "row equal primary uses steamid", WE_Stats_RowBetter( a, b ) );
+    WE_Test_Assert( "row equal primary reverse", !WE_Stats_RowBetter( b, a ) );
+    WE_Test_Assert( "row identical is not better", !WE_Stats_RowBetter( a, a ) );
+    c.rating = 1600;
+    WE_Test_Assert( "row higher rating wins", WE_Stats_RowBetter( c, a ) );
+
+    array<WE_StatsRow@> rows;
+    rows.insertLast( @b );
+    rows.insertLast( @c );
+    rows.insertLast( @a );
+    WE_Stats_SortRows( rows );
+    WE_Test_EqualString( "rows sort by rating then steamid (first)", rows[0].steamid, steamC );
+    WE_Test_EqualString( "rows sort by rating then steamid (second)", rows[1].steamid, steamA );
+    WE_Test_EqualString( "rows sort by rating then steamid (third)", rows[2].steamid, steamB );
+
+    WE_StatsRaceBest@ raceA = WE_StatsRaceBest();
+    raceA.steamid = steamA;
+    raceA.timeMs = 42000;
+    raceA.updated = 100;
+    WE_StatsRaceBest@ raceB = WE_StatsRaceBest();
+    raceB.steamid = steamB;
+    raceB.timeMs = 42000;
+    raceB.updated = 100;
+    WE_Test_Assert( "race equal time uses steamid", WE_Stats_RaceRecordBetter( raceA, raceB ) );
+    WE_Test_Assert( "race equal time reverse", !WE_Stats_RaceRecordBetter( raceB, raceA ) );
+    WE_Test_Assert( "race identical is not better", !WE_Stats_RaceRecordBetter( raceA, raceA ) );
+    raceB.updated = 99;
+    WE_Test_Assert( "race earlier timestamp wins", WE_Stats_RaceRecordBetter( raceB, raceA ) );
+
+    GT_InitGametype();
+    Client @client = WE_Fake_AddClient( 0, "Alice", steamA, TEAM_ALPHA );
+    WE_Stats_EnsureSummary( steamA, "Alice", "race", WE_STATS_SCOPE_ALL, "", 100 );
+    bool improved = false;
+    WE_Stats_UpdateRaceBest( steamA, "Alice", "zmap", 42000, 100, improved );
+    WE_Stats_UpdateRaceBest( steamA, "Alice", "amap", 42000, 100, improved );
+    WE_Stats_UpdateRaceBest( steamA, "Alice", "mmap", 42000, 100, improved );
+    WE_Stats_ShowCard( client, "race", WE_STATS_SCOPE_ALL, steamA );
+    String card = WE_Fake_Messages();
+    int aPos = WE_Test_FindText( card, "amap" );
+    int mPos = WE_Test_FindText( card, "mmap" );
+    int zPos = WE_Test_FindText( card, "zmap" );
+    WE_Test_Assert( "personal card lists race maps", aPos >= 0 && mPos >= 0 && zPos >= 0 );
+    WE_Test_Assert( "personal card sorts race maps", aPos < mPos && mPos < zPos );
+}
+
 void test_stats_period_rollover_resets_in_place()
 {
     String steam = "76561198000002060";

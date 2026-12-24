@@ -32,14 +32,19 @@ void WE_Test_EqualBool( const String &in label, bool actual, bool expected )
             + ", got " + ( actual ? "true" : "false" ) );
 }
 
-bool WE_Test_ContainsText( const String &in haystack, const String &in needle )
+int WE_Test_FindText( const String &in haystack, const String &in needle )
 {
-    if ( needle.len() == 0 ) return true;
-    if ( needle.len() > haystack.len() ) return false;
+    if ( needle.len() == 0 ) return 0;
+    if ( needle.len() > haystack.len() ) return -1;
     for ( uint i = 0; i + needle.len() <= haystack.len(); i++ )
         if ( haystack.substr( i, needle.len() ) == needle )
-            return true;
-    return false;
+            return int( i );
+    return -1;
+}
+
+bool WE_Test_ContainsText( const String &in haystack, const String &in needle )
+{
+    return WE_Test_FindText( haystack, needle ) >= 0;
 }
 
 void WE_Test_Contains( const String &in label, const String &in haystack, const String &in needle )

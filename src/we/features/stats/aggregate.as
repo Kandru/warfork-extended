@@ -269,7 +269,7 @@ bool WE_Stats_RowBetter( WE_StatsRow @a, WE_StatsRow @b )
         return a.rated > b.rated;
     if ( a.rating != b.rating )
         return a.rating > b.rating;
-    return a.steamid < b.steamid;
+    return WE_StringLess( a.steamid, b.steamid );
 }
 
 void WE_Stats_SwapRows( array<WE_StatsRow@> @rows, int a, int b )
