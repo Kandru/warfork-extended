@@ -231,6 +231,7 @@ bool WE_AdminUI_BuildRoot( WE_UI_Screen @screen )
     if ( WE_BanList_Enabled() )
         screen.AddRow( "Banned players", "bans" );
     screen.AddRow( "Admins", "admins" );
+    screen.AddRow( "Settings", "settings" );
     return true;
 }
 
@@ -604,6 +605,10 @@ bool WE_AdminUI_Build( Client @client, const String &in node, const String &in p
         return WE_AdminUI_BuildConfirmRemoveAdmin( params, screen );
     if ( node == "admininfo" )
         return WE_AdminUI_BuildAdminInfo( params, screen );
+    if ( node == "settings" )
+        return WE_AdminSettings_BuildList( page, screen );
+    if ( node == "setting" )
+        return WE_AdminSettings_BuildDetail( params, screen );
     return false;
 }
 
@@ -636,7 +641,7 @@ void WE_AdminUI_HandleBack( const String &in node, const String &in params, int 
         transition.Go( "player", params, 1 );
         return;
     }
-    if ( node == "admins" || node == "bans" || node == "players" )
+    if ( node == "admins" || node == "bans" || node == "players" || node == "settings" )
     {
         transition.Go( "root", "", 1 );
         return;
@@ -649,6 +654,11 @@ void WE_AdminUI_HandleBack( const String &in node, const String &in params, int 
     if ( node == "admininfo" )
     {
         transition.Go( "admins", "", page );
+        return;
+    }
+    if ( node == "setting" )
+    {
+        transition.Go( "settings", "", page );
         return;
     }
     transition.Go( "root", "", 1 );
@@ -678,6 +688,11 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         transition.Go( "admins", "", 1 );
         return;
     }
+    if ( action == "settings" )
+    {
+        transition.Go( "settings", "", 1 );
+        return;
+    }
     if ( action == "addadminMenu" )
     {
         transition.Go( "addadmin", "", 1 );
@@ -698,6 +713,11 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
     if ( action.len() > 6 && action.substr( 0, 6 ) == "unban " )
     {
         transition.Go( "confirmunban", action.substr( 6 ), page );
+        return;
+    }
+    if ( action.len() > 8 && action.substr( 0, 8 ) == "setting " )
+    {
+        transition.Go( "setting", action.substr( 8 ), page );
         return;
     }
     if ( action.len() > 9 && action.substr( 0, 9 ) == "addadmin " )
@@ -722,6 +742,12 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
             transition.Go( "admininfo", code + " " + steamid, page );
             return;
         }
+        return;
+    }
+
+    if ( node == "setting" )
+    {
+        WE_AdminSettings_Act( params, action, transition );
         return;
     }
 

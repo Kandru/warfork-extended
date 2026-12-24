@@ -1,6 +1,8 @@
 // warfork-extended — paste relevant lines into your server.cfg
 // Do NOT exec this file from the gametype; admins own server.cfg.
 // Reference: README.md (install/commands) and the source comments in src/we.
+// The we_admin Settings screen mirrors these user-facing we_* cvars; runtime
+// changes from the menu apply until restart, while server.cfg stays persistent.
 
 // Master switch (1 = enable framework hooks / features)
 set we_enabled "1"

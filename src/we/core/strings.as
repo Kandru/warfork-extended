@@ -7,6 +7,7 @@ const String WE_MSG_ADMIN_FULL = S_COLOR_RED + "Admin list is full.\n";
 const String WE_MSG_ADMIN_EXISTS = S_COLOR_YELLOW + "Player is already an admin.\n";
 const String WE_MSG_ADMIN_MISSING = S_COLOR_YELLOW + "That admin is no longer present.\n";
 const String WE_MSG_ADMIN_NO_STEAM = S_COLOR_RED + "Target has no steam_id (ignored).\n";
+const String WE_MSG_SETTING_UPDATED = S_COLOR_GREEN + "Setting updated for this server session.\n";
 const String WE_MSG_NO_SELF = S_COLOR_RED + "You cannot do that to yourself.\n";
 const String WE_MSG_BAN_DISABLED = S_COLOR_YELLOW + "Ban list disabled (we_feature_banlist 0).\n";
 const String WE_MSG_WEAPON_DISABLED = S_COLOR_YELLOW + "Weapon feature disabled (we_feature_weapon 0).\n";

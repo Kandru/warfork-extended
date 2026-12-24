@@ -114,6 +114,7 @@ WE_MODULES = (
     "features/nickban/nickban.as",
     "features/startmap/startmap.as",
     "features/admin/commands.as",
+    "features/admin/ui/settings.as",
     "features/admin/ui/menu.as",
     "features/mapvote/mapvote.as",
     "core/help.as",

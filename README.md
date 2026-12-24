@@ -60,7 +60,7 @@ permissions.
 | `we_changeteam <userid> <team>` | Operator | Move a player to a joinable team. |
 | `we_awardGive <userid> <award_id>` | Operator | Grant a catalog award. |
 | `we_awardRemove <userid> <award_id>` | Operator | Remove one count of a catalog award. |
-| `we_admin` | Operator | Open the server-driven operator menu. Nested screens have Back navigation; the menu manages active bans (newest first) and adds/removes UI-managed admins. |
+| `we_admin` | Operator | Open the server-driven operator menu. Nested screens have Back navigation; the menu manages active bans (newest first), adds/removes UI-managed admins, and shows every `we_*` setting with runtime editing for toggles/numeric values. |
 | `we_vote` | Everyone | Open the active end-of-match map vote. |
 
 Most player-targeted commands accept a player slot/userid or a unique,
@@ -132,7 +132,9 @@ set g_gametype "we_bomb"
   read-only in the menu.
 - Feature toggles use `we_feature_*` cvars; see the feature table for names and
   defaults. The framework does not rewrite your configuration files; you
-  control all settings through server cvars.
+  control all settings through server cvars. The `we_admin` Settings screen
+  reflects every user-facing `we_*` cvar and can change toggles/numeric values
+  for the current server session; edit `server.cfg` to persist changes.
 - Statistics behavior is tuned with `we_stats_min_players` (`2`),
   `we_stats_include_bots` (`0`), and `we_stats_retention_days` (`30`). Bots
   never own statistics, and the player minimum counts distinct humans.

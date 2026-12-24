@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -54,6 +55,27 @@ class TestMenuFrameworkWiring(unittest.TestCase):
         self.assertNotIn("client.execGameCommand", menu)
         commands = (SRC / "features" / "admin" / "commands.as").read_text(encoding="utf-8")
         self.assertIn('WE_Cmds_Add( "we_admin", "", "Open the operator menu", true', commands)
+
+    def test_admin_settings_cover_every_user_cvar(self):
+        settings = (SRC / "features" / "admin" / "ui" / "settings.as").read_text(
+            encoding="utf-8"
+        )
+        cvars = (SRC / "core" / "cvars.as").read_text(encoding="utf-8")
+        configured = set(re.findall(r"\bCvar\s+(we_[A-Za-z0-9_]+)\s*\(", cvars))
+        expected = configured - {"we_operators", "we_startmap_done"}
+        listed = set(
+            re.findall(r'WE_AdminSettings_Add\(\s*"([^"]+)"', settings)
+        )
+        self.assertEqual(listed, expected)
+        get_body = settings.split("String WE_AdminSettings_GetString", 1)[1].split(
+            "int WE_AdminSettings_GetInt", 1
+        )[0]
+        set_body = settings.split("void WE_AdminSettings_SetString", 1)[1].split(
+            "String WE_AdminSettings_ValueLabel", 1
+        )[0]
+        for key in expected:
+            self.assertIn(f'"{key}"', get_body, key)
+            self.assertIn(f'"{key}"', set_body, key)
 
     def test_map_vote_holds_transition_and_lock(self):
         vote = (SRC / "features" / "mapvote" / "mapvote.as").read_text(encoding="utf-8")

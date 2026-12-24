@@ -267,6 +267,78 @@ void test_admin_ui_admin_grant_persist_and_remove()
     WE_Test_Assert( "target operator flag revoked", !target.isOperator );
 }
 
+void test_admin_ui_settings_reflect_all_and_edit_runtime()
+{
+    GT_InitGametype();
+    Client @op = WE_Fake_AddClient( 0, "Op", "76561198000010400", TEAM_ALPHA );
+    op.isOperator = true;
+    we_clan_tag.string = "^1Kandru";
+
+    GT_Command( op, "we_admin", "", 0 );
+    WE_UI_Session@ session = @WE_UI_SessionGet( op, false );
+    String root = WE_Fake_LastCommand();
+    WE_Test_Contains( "root lists settings", root, "\"Settings\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "settings" ), "open settings" );
+    String settings = WE_Fake_LastCommand();
+    WE_Test_Contains( "settings page title", settings, "mecu \"Settings 1/5\"" );
+    WE_Test_Contains( "settings shows master switch", settings, "\"Framework enabled: On\"" );
+    WE_Test_Contains( "settings shows debug", settings, "\"Debug prints: Off\"" );
+    WE_Test_Contains( "settings shows page size", settings, "\"Page size: 10\"" );
+    WE_Test_Contains( "settings shows ban list", settings, "\"Ban list: On\"" );
+    WE_Test_Contains( "settings has next page", settings, "\"Next page\"" );
+    WE_Test_Contains( "settings has back", settings, "\"Back\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "setting 3" ),
+        "open ban list setting" );
+    WE_Test_Contains( "setting detail shows value", WE_Fake_LastCommand(), "mecu \"Ban list: On\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "setting", "toggleSetting" ),
+        "toggle ban list" );
+    WE_Test_EqualInt( "toggle updates cvar", we_feature_banlist.integer, 0 );
+    WE_Test_Contains( "toggle reports session update", WE_Fake_Messages(), WE_MSG_SETTING_UPDATED );
+    WE_Test_Contains( "detail reflects off", WE_Fake_LastCommand(), "mecu \"Ban list: Off\"" );
+    WE_Test_Contains( "detail offers turn on", WE_Fake_LastCommand(), "\"Turn on\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "setting", "back" ),
+        "back from ban list setting" );
+    WE_Test_Contains( "settings list reflects off", WE_Fake_LastCommand(), "\"Ban list: Off\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "setting 2" ),
+        "open page size setting" );
+    WE_Test_Contains( "numeric detail shows value", WE_Fake_LastCommand(), "mecu \"Page size: 10\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "setting", "decSetting" ),
+        "decrease page size" );
+    WE_Test_EqualInt( "decrease updates numeric cvar", we_pagination_page_size.integer, 9 );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "setting", "incSetting" ),
+        "increase page size" );
+    WE_Test_EqualInt( "increase updates numeric cvar", we_pagination_page_size.integer, 10 );
+    we_pagination_page_size.integer = 1;
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "setting", "decSetting" ),
+        "decrease page size at minimum" );
+    WE_Test_EqualInt( "numeric setting clamps minimum", we_pagination_page_size.integer, 1 );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "setting", "back" ),
+        "back from numeric setting" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "next" ),
+        "settings page 2" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "next" ),
+        "settings page 3" );
+    WE_Test_Contains( "settings page 3 title", WE_Fake_LastCommand(), "mecu \"Settings 3/5\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "setting 18" ),
+        "open clan tag setting" );
+    WE_Test_Contains( "text detail shows cleaned value", WE_Fake_LastCommand(),
+        "mecu \"Operator clan tag: Kandru\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "setting", "clearSetting" ),
+        "clear clan tag" );
+    WE_Test_EqualString( "clear updates text cvar", we_clan_tag.string, "" );
+    WE_Test_Contains( "text detail shows empty", WE_Fake_LastCommand(),
+        "mecu \"Operator clan tag: (empty)\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "setting", "back" ),
+        "back from text setting" );
+    WE_Test_Contains( "detail back preserves settings page", WE_Fake_LastCommand(),
+        "mecu \"Settings 3/5\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "back" ),
+        "back from settings" );
+    WE_Test_NotContains( "disabled ban list hidden on root", WE_Fake_LastCommand(), "Banned players" );
+}
+
 void test_admin_ui_admin_readonly_self_guard_and_storage_failures()
 {
     GT_InitGametype();
