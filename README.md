@@ -60,7 +60,7 @@ permissions.
 | `we_changeteam <userid> <team>` | Operator | Move a player to a joinable team. |
 | `we_awardGive <userid> <award_id>` | Operator | Grant a catalog award. |
 | `we_awardRemove <userid> <award_id>` | Operator | Remove one count of a catalog award. |
-| `we_admin` | Operator | Open the server-driven operator menu. Nested screens have Back navigation; the menu manages active bans (newest first), adds/removes UI-managed admins, and shows every `we_*` setting with runtime editing for toggles/numeric values. |
+| `we_admin` | Operator | Open the server-driven operator menu. Nested screens have Back navigation; the menu manages active bans (newest first), adds/removes UI-managed admins, controls Warfork's native bot count/difficulty/personality/dummy settings (including respawning bots), and shows every `we_*` setting with runtime editing for toggles/numeric values. |
 | `we_vote` | Everyone | Open the active end-of-match map vote. |
 
 Most player-targeted commands accept a player slot/userid or a unique,
@@ -135,6 +135,14 @@ set g_gametype "we_bomb"
   control all settings through server cvars. The `we_admin` Settings screen
   reflects every user-facing `we_*` cvar and can change toggles/numeric values
   for the current server session; edit `server.cfg` to persist changes.
+- The `we_admin` **Bots** screen exposes Warfork's native bot controls: add or
+  remove one bot, respawn all current bots, difficulty (`sv_skilllevel`),
+  personality (`sv_botpersonality`), and dummy mode (`bot_dummy`). Warfork has
+  no per-bot identity or team editing API, so the engine chooses bot names,
+  models, skins, and teams from the current population rules. Gametypes with a
+  fixed `numBots` own their bot count and reject add/remove. Difficulty is
+  latched by the engine and applies on the next map; personality applies when
+  bots spawn, so use **Respawn Bots** to apply it to the current population.
 - Statistics behavior is tuned with `we_stats_min_players` (`2`),
   `we_stats_include_bots` (`0`), and `we_stats_retention_days` (`30`). Bots
   never own statistics, and the player minimum counts distinct humans.

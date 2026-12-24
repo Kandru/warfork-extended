@@ -434,3 +434,188 @@ void test_admin_grants_global_and_local_scopes()
         WE_Operators_AddManagedScoped( "76561198000020004", "Cfg", "", false ) == WE_OPERATORS_ADD_EXISTS );
     we_operators.string = "";
 }
+
+void test_admin_ui_bots_controls_and_pickers()
+{
+    GT_InitGametype();
+    Client @op = WE_Fake_AddClient( 0, "Op", "76561198000021000", TEAM_ALPHA );
+    op.isOperator = true;
+    Client @bot1 = WE_Fake_AddClient( 1, "Bot1", "", TEAM_ALPHA );
+    bot1.bot = true;
+    Client @bot2 = WE_Fake_AddClient( 2, "Bot2", "", TEAM_BETA );
+    bot2.bot = true;
+    weBotsNumBots.set( 2 );
+
+    GT_Command( op, "we_admin", "", 0 );
+    WE_UI_Session@ session = @WE_UI_SessionGet( op, false );
+    String root = WE_Fake_LastCommand();
+    WE_Test_Contains( "root lists bots", root, "\"Bots\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "bots" ), "open bots" );
+    String bots = WE_Fake_LastCommand();
+    WE_Test_Contains( "bots title has active and requested", bots, "mecu \"Bots 2 active, 2 requested\"" );
+    WE_Test_Contains( "bots lists add", bots, "\"Add bot\"" );
+    WE_Test_Contains( "bots lists remove", bots, "\"Remove bot\"" );
+    WE_Test_Contains( "bots lists respawn", bots, "\"Respawn Bots\"" );
+    WE_Test_Contains( "bots lists difficulty", bots, "\"Difficulty: Medium\"" );
+    WE_Test_Contains( "bots lists personality", bots, "\"Personality: Random\"" );
+    WE_Test_Contains( "bots lists dummy", bots, "\"Dummy bots: Off\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "addbot" ), "add bot" );
+    WE_Test_EqualInt( "add increases count", weBotsNumBots.integer, 3 );
+    WE_Test_Contains( "add reports adding", WE_Fake_Messages(), WE_MSG_BOTS_ADDED );
+    WE_Test_Contains( "add redraws new count", WE_Fake_LastCommand(), "Bots 2 active, 3 requested" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "removebot" ), "remove bot" );
+    WE_Test_EqualInt( "remove decreases count", weBotsNumBots.integer, 2 );
+    WE_Test_Contains( "remove reports removing", WE_Fake_Messages(), WE_MSG_BOTS_REMOVED );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "toggleDummy" ), "toggle dummy" );
+    WE_Test_EqualInt( "dummy enabled", weBotsDummy.integer, 1 );
+    WE_Test_Contains( "dummy row reflects state", WE_Fake_LastCommand(), "\"Dummy bots: On\"" );
+    WE_Test_Contains( "dummy message", WE_Fake_Messages(), WE_MSG_BOTS_DUMMY_ON );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "toggleDummy" ), "toggle dummy off" );
+    WE_Test_EqualInt( "dummy disabled", weBotsDummy.integer, 0 );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "skillMenu" ), "open difficulty" );
+    String skill = WE_Fake_LastCommand();
+    WE_Test_Contains( "difficulty menu title", skill, "mecu \"Bot difficulty\"" );
+    WE_Test_Contains( "difficulty marks current", skill, "\"Medium (current)\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "botskill", "botskill 2" ), "set hard" );
+    WE_Test_EqualInt( "difficulty cvar updated", weBotsSkill.integer, 2 );
+    WE_Test_Contains( "difficulty selection reflected", WE_Fake_LastCommand(), "\"Hard (current)\"" );
+    WE_Test_Contains( "difficulty message", WE_Fake_Messages(), WE_MSG_BOTS_SKILL_PREFIX + "Hard" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "botskill", "back" ), "difficulty back" );
+    WE_Test_Contains( "bots shows selected difficulty", WE_Fake_LastCommand(), "\"Difficulty: Hard\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "personalityMenu" ),
+        "open personality" );
+    String personality = WE_Fake_LastCommand();
+    WE_Test_Contains( "personality page title", personality, "mecu \"Bot personality 1/2\"" );
+    WE_Test_Contains( "personality marks random", personality, "\"Random (current)\"" );
+    WE_Test_Contains( "personality first page includes JoeB", personality, "\"JoeB\"" );
+    WE_Test_Contains( "personality first page pager", personality, "\"Next page\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "botpersonality", "botpersonality 2" ),
+        "select Rock" );
+    WE_Test_EqualInt( "personality cvar updated", weBotsPersonality.integer, 1 );
+    WE_Test_Contains( "personality selection reflected", WE_Fake_LastCommand(), "\"Rock (current)\"" );
+    WE_Test_Contains( "personality message", WE_Fake_Messages(),
+        WE_MSG_BOTS_PERSONALITY_PREFIX + "Rock" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "botpersonality", "next" ),
+        "personality page 2" );
+    WE_Test_Contains( "personality second page", WE_Fake_LastCommand(), "mecu \"Bot personality 2/2\"" );
+    WE_Test_Contains( "personality last choice", WE_Fake_LastCommand(), "\"boom\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "botpersonality", "botpersonality 13" ),
+        "select boom" );
+    WE_Test_EqualInt( "boom uses engine index 12", weBotsPersonality.integer, 12 );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "botpersonality", "prev" ),
+        "personality page 1 again" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "botpersonality", "botpersonality 1" ),
+        "select JoeB" );
+    WE_Test_EqualInt( "JoeB uses wrapping value 13", weBotsPersonality.integer, 13 );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "botpersonality", "back" ),
+        "personality back" );
+    WE_Test_Contains( "bots shows selected personality", WE_Fake_LastCommand(), "\"Personality: JoeB\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "respawnMenu" ), "open respawn" );
+    WE_Test_Contains( "respawn confirmation counts bots", WE_Fake_LastCommand(), "mecu \"Respawn 2 bots?\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmrespawnbots", "respawnCancel" ),
+        "cancel respawn" );
+    WE_Test_Contains( "respawn cancel returns to bots", WE_Fake_LastCommand(), "mecu \"Bots 2 active, 2 requested\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "respawnMenu" ), "reopen respawn" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmrespawnbots", "confirm" ),
+        "confirm respawn" );
+    WE_Test_Contains( "respawn reports count", WE_Fake_Messages(), WE_MSG_BOTS_RESPAWN_PREFIX + "2" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "back" ), "bots back" );
+    WE_Test_Contains( "bots back returns to root", WE_Fake_LastCommand(), "mecu \"Admin\"" );
+}
+
+void test_admin_ui_bots_fixed_full_and_domain_edges()
+{
+    GT_InitGametype();
+    Client @op = WE_Fake_AddClient( 0, "Op", "76561198000021100", TEAM_ALPHA );
+    op.isOperator = true;
+    Client @bot = WE_Fake_AddClient( 1, "Bot1", "", TEAM_ALPHA );
+    bot.bot = true;
+
+    gametype.numBots = 1;
+    weBotsNumBots.set( 5 );
+    GT_Command( op, "we_admin", "", 0 );
+    WE_UI_Session@ session = @WE_UI_SessionGet( op, false );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "bots" ), "open fixed bots" );
+    WE_Test_Contains( "fixed title", WE_Fake_LastCommand(), "mecu \"Bots 1 (gametype-controlled)\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "addbot" ), "fixed add" );
+    WE_Test_EqualInt( "fixed add does not touch g_numbots", weBotsNumBots.integer, 5 );
+    WE_Test_Contains( "fixed add explains owner", WE_Fake_Messages(), WE_MSG_BOTS_FIXED );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "removebot" ), "fixed remove" );
+    WE_Test_EqualInt( "fixed remove does not touch g_numbots", weBotsNumBots.integer, 5 );
+
+    gametype.numBots = 0;
+    for ( int i = 1; i < maxClients; i++ )
+        WE_Fake_AddClient( i, "Human" + i, "7656119800003000" + i, TEAM_ALPHA );
+    weBotsNumBots.set( 0 );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "addbot" ), "full add" );
+    WE_Test_EqualInt( "full server rejects add", weBotsNumBots.integer, 0 );
+    WE_Test_Contains( "full server explains failure", WE_Fake_Messages(), WE_MSG_BOTS_FULL );
+}
+
+void test_bots_respawn_kicks_every_live_bot_and_normalizes_values()
+{
+    GT_InitGametype();
+    WE_Fake_AddClient( 0, "Human", "76561198000021200", TEAM_ALPHA );
+    Client @bot1 = WE_Fake_AddClient( 2, "Bot1", "", TEAM_ALPHA );
+    bot1.bot = true;
+    Client @bot2 = WE_Fake_AddClient( 5, "Bot2", "", TEAM_BETA );
+    bot2.bot = true;
+    Client @bot3 = WE_Fake_AddClient( 9, "Bot3", "", TEAM_BETA );
+    bot3.bot = true;
+
+    int before = WE_Fake_LastCommandCount();
+    WE_Test_EqualInt( "respawn returns live bot count", WE_Bots_RespawnAll(), 3 );
+    WE_Test_EqualInt( "respawn kicks every bot", WE_Fake_LastCommandCount() - before, 3 );
+    WE_Test_Contains( "last bot kicked by slot", WE_Fake_LastCommand(), "kick 9" );
+    bot1.bot = false;
+    bot2.bot = false;
+    bot3.bot = false;
+    before = WE_Fake_LastCommandCount();
+    WE_Test_EqualInt( "no bots returns zero", WE_Bots_RespawnAll(), 0 );
+    WE_Test_EqualInt( "no bots executes no kick", WE_Fake_LastCommandCount(), before );
+
+    weBotsNumBots.set( -4 );
+    WE_Test_EqualInt( "negative count normalizes to zero", WE_Bots_RequestedCount(), 0 );
+    WE_Test_EqualInt( "add from normalized zero requests one", WE_Bots_AddOne(), WE_BOTS_OK );
+    WE_Test_EqualInt( "add sets one", weBotsNumBots.integer, 1 );
+    weBotsNumBots.set( maxClients + 10 );
+    WE_Test_EqualInt( "oversized count clamps", WE_Bots_RequestedCount(), maxClients );
+    WE_Test_EqualInt( "remove from oversized count", WE_Bots_RemoveOne(), WE_BOTS_OK );
+    WE_Test_EqualInt( "remove writes bounded count", weBotsNumBots.integer, maxClients - 1 );
+
+    weBotsPersonality.set( 14 );
+    WE_Test_EqualInt( "personality wraps to Rock", WE_Bots_PersonalityChoice(), 2 );
+    WE_Test_EqualString( "wrapped personality label", WE_Bots_PersonalityLabel(), "Rock" );
+    weBotsPersonality.set( 26 );
+    WE_Test_EqualInt( "zero remainder maps to JoeB", WE_Bots_PersonalityChoice(), 1 );
+    WE_Test_EqualString( "JoeB label", WE_Bots_PersonalityLabel(), "JoeB" );
+    weBotsPersonality.set( -5 );
+    WE_Test_EqualInt( "negative personality falls back to random", WE_Bots_PersonalityChoice(), 0 );
+    WE_Test_EqualString( "random label", WE_Bots_PersonalityLabel(), "Random" );
+    WE_Test_Assert( "invalid personality choice rejected", !WE_Bots_SetPersonalityChoice( 14 ) );
+    WE_Test_EqualInt( "rejected choice leaves cvar", weBotsPersonality.integer, -5 );
+
+    weBotsSkill.set( -2 );
+    WE_Test_EqualInt( "low skill clamps to easy", WE_Bots_Skill(), WE_BOTS_SKILL_EASY );
+    weBotsSkill.set( 9 );
+    WE_Test_EqualInt( "high skill clamps to hard", WE_Bots_Skill(), WE_BOTS_SKILL_HARD );
+    WE_Test_Assert( "invalid skill rejected", !WE_Bots_SetSkill( 3 ) );
+    WE_Test_Assert( "valid skill accepted", WE_Bots_SetSkill( 2 ) );
+    WE_Test_EqualInt( "skill set", weBotsSkill.integer, 2 );
+
+    weBotsSkill.set( 1 );
+    WE_Fake_Advance( 1000 );
+    weBotsPendingSkill = 0;
+    weBotsPendingSkillNative = 1;
+    weBotsPendingSkillTime = levelTime;
+    WE_Test_EqualInt( "latched selection is displayed", WE_Bots_Skill(), 0 );
+    WE_Test_Assert( "latched selection marked pending", WE_Bots_SkillPending() );
+    levelTime = 0;
+    WE_Test_EqualInt( "map reset reveals applied native skill", WE_Bots_Skill(), 1 );
+    WE_Test_Assert( "map reset clears pending marker", !WE_Bots_SkillPending() );
+}

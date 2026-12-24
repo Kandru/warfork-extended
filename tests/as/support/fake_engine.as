@@ -205,6 +205,7 @@ class GametypeDesc
     bool inverseScore;
     String name;
     String title;
+    uint numBots;
 }
 
 GametypeDesc gametype;

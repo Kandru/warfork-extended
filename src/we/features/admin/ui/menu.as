@@ -5,6 +5,7 @@
 const String WE_ADMIN_UI_PROVIDER = "admin";
 const int WE_ADMIN_UI_PAGE_SIZE = 7;
 const int WE_ADMIN_UI_ADMIN_PAGE_SIZE = 6;
+const int WE_ADMIN_UI_BOT_PAGE_SIZE = 7;
 const String WE_ADMIN_UI_REASON = "admin menu";
 
 bool WE_AdminUI_HasAccess( Client @client )
@@ -233,6 +234,7 @@ bool WE_AdminUI_BuildRoot( WE_UI_Screen @screen )
 {
     screen.title = "Admin";
     screen.AddRow( "Players", "players" );
+    screen.AddRow( "Bots", "bots" );
     if ( WE_BanList_Enabled() )
         screen.AddRow( "Banned players", "bans" );
     screen.AddRow( "Admins", "admins" );
@@ -591,6 +593,74 @@ bool WE_AdminUI_BuildAdminInfo( const String &in params, WE_UI_Screen @screen )
     return true;
 }
 
+bool WE_AdminUI_BuildBots( WE_UI_Screen @screen )
+{
+    int active = WE_Bots_ActiveCount();
+    int requested = WE_Bots_RequestedCount();
+    if ( WE_Bots_GametypeControlled() )
+        screen.title = "Bots " + active + " (gametype-controlled)";
+    else
+        screen.title = "Bots " + active + " active, " + requested + " requested";
+
+    screen.AddRow( "Add bot", "addbot" );
+    screen.AddRow( "Remove bot", "removebot" );
+    screen.AddRow( "Respawn Bots", "respawnMenu" );
+    screen.AddRow( "Difficulty: " + WE_Bots_SkillLabel( WE_Bots_Skill() ), "skillMenu" );
+    screen.AddRow( "Personality: " + WE_Bots_PersonalityLabel(), "personalityMenu" );
+    screen.AddRow( "Dummy bots: " + ( WE_Bots_Dummy() ? "On" : "Off" ), "toggleDummy" );
+    screen.AddRow( "Back", "back" );
+    return true;
+}
+
+bool WE_AdminUI_BuildBotSkill( WE_UI_Screen @screen )
+{
+    screen.title = WE_Bots_SkillPending() ? "Bot difficulty (next map)" : "Bot difficulty";
+    int current = WE_Bots_Skill();
+    for ( int skill = 0; skill < WE_BOTS_SKILL_COUNT; skill++ )
+    {
+        String label = WE_Bots_SkillLabel( skill );
+        if ( skill == current )
+            label += " (current)";
+        screen.AddRow( label, "botskill " + skill );
+    }
+    screen.AddRow( "Back", "back" );
+    return true;
+}
+
+bool WE_AdminUI_BuildBotPersonality( int page, WE_UI_Screen @screen )
+{
+    int start;
+    int end;
+    page = WE_AdminUI_BeginPage( WE_BOTS_PERSONALITY_CHOICES, page, WE_ADMIN_UI_BOT_PAGE_SIZE,
+        "Bot personality", screen, start, end );
+    int current = WE_Bots_PersonalityChoice();
+    for ( int i = start; i < end; i++ )
+    {
+        String label = WE_Bots_PersonalityLabelAt( i );
+        if ( i == current )
+            label += " (current)";
+        screen.AddRow( label, "botpersonality " + i );
+    }
+    WE_AdminUI_AddPagerFor( screen, WE_BOTS_PERSONALITY_CHOICES, page, WE_ADMIN_UI_BOT_PAGE_SIZE );
+    screen.AddRow( "Back", "back" );
+    return true;
+}
+
+bool WE_AdminUI_BuildConfirmRespawnBots( WE_UI_Screen @screen )
+{
+    int active = WE_Bots_ActiveCount();
+    if ( active <= 0 )
+    {
+        screen.title = "No bots to respawn";
+        screen.AddRow( "Cancel", "respawnCancel" );
+        return true;
+    }
+    screen.title = "Respawn " + active + " bots?";
+    screen.AddRow( "Confirm respawn", "confirm" );
+    screen.AddRow( "Cancel", "respawnCancel" );
+    return true;
+}
+
 bool WE_AdminUI_Build( Client @client, const String &in node, const String &in params, int page, WE_UI_Screen @screen )
 {
     if ( !WE_AdminUI_HasAccess( client ) )
@@ -600,6 +670,14 @@ bool WE_AdminUI_Build( Client @client, const String &in node, const String &in p
         return WE_AdminUI_BuildRoot( screen );
     if ( node == "players" )
         return WE_AdminUI_BuildPlayers( client, page, screen );
+    if ( node == "bots" )
+        return WE_AdminUI_BuildBots( screen );
+    if ( node == "botskill" )
+        return WE_AdminUI_BuildBotSkill( screen );
+    if ( node == "botpersonality" )
+        return WE_AdminUI_BuildBotPersonality( page, screen );
+    if ( node == "confirmrespawnbots" )
+        return WE_AdminUI_BuildConfirmRespawnBots( screen );
     if ( node == "bans" )
         return WE_AdminUI_BuildBans( page, screen );
     if ( node == "admins" )
@@ -658,7 +736,13 @@ void WE_AdminUI_HandleBack( const String &in node, const String &in params, int 
         transition.Go( "player", params, 1 );
         return;
     }
-    if ( node == "admins" || node == "bans" || node == "players" || node == "settings" )
+    if ( node == "botskill" || node == "botpersonality" || node == "confirmrespawnbots" )
+    {
+        transition.Go( "bots", "", 1 );
+        return;
+    }
+    if ( node == "admins" || node == "bans" || node == "players" || node == "settings"
+        || node == "bots" )
     {
         transition.Go( "root", "", 1 );
         return;
@@ -693,6 +777,11 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
     if ( action == "players" )
     {
         transition.Go( "players", "", 1 );
+        return;
+    }
+    if ( action == "bots" )
+    {
+        transition.Go( "bots", "", 1 );
         return;
     }
     if ( action == "bans" )
@@ -766,6 +855,106 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
             transition.Go( "admininfo", code + " " + steamid, page );
             return;
         }
+        return;
+    }
+
+    if ( node == "bots" )
+    {
+        if ( action == "addbot" )
+        {
+            int result = WE_Bots_AddOne();
+            if ( result == WE_BOTS_FIXED )
+                transition.Redraw( WE_MSG_BOTS_FIXED );
+            else if ( result == WE_BOTS_FULL )
+                transition.Redraw( WE_MSG_BOTS_FULL );
+            else
+                transition.Redraw( WE_MSG_BOTS_ADDED );
+            return;
+        }
+        if ( action == "removebot" )
+        {
+            int result = WE_Bots_RemoveOne();
+            if ( result == WE_BOTS_FIXED )
+                transition.Redraw( WE_MSG_BOTS_FIXED );
+            else if ( result == WE_BOTS_NONE )
+                transition.Redraw( WE_MSG_BOTS_NONE );
+            else
+                transition.Redraw( WE_MSG_BOTS_REMOVED );
+            return;
+        }
+        if ( action == "respawnMenu" )
+        {
+            if ( WE_Bots_ActiveCount() <= 0 )
+            {
+                transition.Redraw( WE_MSG_BOTS_NO_ACTIVE );
+                return;
+            }
+            transition.Go( "confirmrespawnbots", "", 1 );
+            return;
+        }
+        if ( action == "skillMenu" )
+        {
+            transition.Go( "botskill", "", 1 );
+            return;
+        }
+        if ( action == "personalityMenu" )
+        {
+            transition.Go( "botpersonality", "", 1 );
+            return;
+        }
+        if ( action == "toggleDummy" )
+        {
+            bool enabled = !WE_Bots_Dummy();
+            WE_Bots_SetDummy( enabled );
+            transition.Redraw( enabled ? WE_MSG_BOTS_DUMMY_ON : WE_MSG_BOTS_DUMMY_OFF );
+            return;
+        }
+        return;
+    }
+
+    if ( node == "botskill" && action.len() > 9 && action.substr( 0, 9 ) == "botskill " )
+    {
+        int skill = WE_AdminUI_ParseIntAfter( action, "botskill ", -1 );
+        if ( skill < 0 )
+            return;
+        if ( !WE_Bots_SetSkill( skill ) )
+            return;
+        String message = WE_MSG_BOTS_SKILL_PREFIX + WE_Bots_SkillLabel( skill )
+            + WE_MSG_BOTS_SKILL_SUFFIX;
+        transition.Redraw( message );
+        return;
+    }
+
+    if ( node == "botpersonality" && action.len() > 15
+        && action.substr( 0, 15 ) == "botpersonality " )
+    {
+        int choice = WE_AdminUI_ParseIntAfter( action, "botpersonality ", -1 );
+        if ( choice < 0 )
+            return;
+        if ( !WE_Bots_SetPersonalityChoice( choice ) )
+            return;
+        String message = WE_MSG_BOTS_PERSONALITY_PREFIX
+            + WE_Bots_PersonalityLabelAt( choice ) + WE_MSG_BOTS_PERSONALITY_SUFFIX;
+        transition.Redraw( message );
+        return;
+    }
+
+    if ( node == "confirmrespawnbots" )
+    {
+        if ( action == "respawnCancel" )
+        {
+            transition.Go( "bots", "", 1 );
+            return;
+        }
+        if ( action != "confirm" )
+            return;
+        int count = WE_Bots_RespawnAll();
+        if ( count <= 0 )
+        {
+            transition.Go( "bots", "", 1, WE_MSG_BOTS_NO_ACTIVE );
+            return;
+        }
+        transition.Go( "bots", "", 1, WE_MSG_BOTS_RESPAWN_PREFIX + count + ".\n" );
         return;
     }
 

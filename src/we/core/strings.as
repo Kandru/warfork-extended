@@ -65,6 +65,20 @@ const String WE_MSG_CHANGETEAM_NOTIFY = S_COLOR_YELLOW + "Your team was changed 
 const String WE_MSG_CHANGETEAM_SAME = S_COLOR_YELLOW + "Player is already on that team.\n";
 const String WE_MSG_CHANGETEAM_INVALID = S_COLOR_RED + "Cannot join that team in this gametype.\n";
 
+const String WE_MSG_BOTS_FIXED = S_COLOR_YELLOW + "Bot count is controlled by the gametype.\n";
+const String WE_MSG_BOTS_FULL = S_COLOR_RED + "No free player slot for another bot.\n";
+const String WE_MSG_BOTS_NONE = S_COLOR_YELLOW + "No bots to remove.\n";
+const String WE_MSG_BOTS_NO_ACTIVE = S_COLOR_YELLOW + "No bots are active.\n";
+const String WE_MSG_BOTS_ADDED = S_COLOR_GREEN + "Adding one bot.\n";
+const String WE_MSG_BOTS_REMOVED = S_COLOR_GREEN + "Removing one bot.\n";
+const String WE_MSG_BOTS_RESPAWN_PREFIX = S_COLOR_GREEN + "Respawning bots: ";
+const String WE_MSG_BOTS_SKILL_PREFIX = S_COLOR_GREEN + "Difficulty set to ";
+const String WE_MSG_BOTS_SKILL_SUFFIX = S_COLOR_YELLOW + ". It applies on the next map.\n";
+const String WE_MSG_BOTS_PERSONALITY_PREFIX = S_COLOR_GREEN + "Personality set to ";
+const String WE_MSG_BOTS_PERSONALITY_SUFFIX = S_COLOR_YELLOW + ". Respawn bots to apply it.\n";
+const String WE_MSG_BOTS_DUMMY_ON = S_COLOR_GREEN + "Dummy bots enabled.\n";
+const String WE_MSG_BOTS_DUMMY_OFF = S_COLOR_GREEN + "Dummy bots disabled.\n";
+
 const String WE_MSG_AWARDS_DISABLED = S_COLOR_YELLOW + "Awards feature disabled (we_feature_awards 0).\n";
 const String WE_MSG_AWARDS_NONE = S_COLOR_YELLOW + "No awards yet.\n";
 const String WE_MSG_AWARDS_CATALOG_NONE = S_COLOR_YELLOW + "No awards defined.\n";
