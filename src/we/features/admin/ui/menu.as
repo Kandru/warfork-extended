@@ -62,18 +62,6 @@ String WE_AdminUI_TargetParams( Client @client, int originPage )
     return WE_AdminUI_TargetKey( client ) + " " + originPage;
 }
 
-int WE_AdminUI_TargetOriginPage( const String &in params )
-{
-    String tok = params.getToken( 3 );
-    if ( tok.len() > 0 && tok.isNumerical() )
-    {
-        int origin = tok.toInt();
-        if ( origin >= 1 )
-            return origin;
-    }
-    return 1;
-}
-
 Client @WE_AdminUI_Target( const String &in params )
 {
     String slotTok = params.getToken( 0 );
@@ -305,7 +293,54 @@ bool WE_AdminUI_BuildBans( int page, WE_UI_Screen @screen )
     return true;
 }
 
-bool WE_AdminUI_BuildAdmins( Client @client, int page, WE_UI_Screen @screen )
+bool WE_AdminUI_BuildAdmins( WE_UI_Screen @screen )
+{
+    screen.title = "Admins";
+    screen.AddRow( "Owner", "owners" );
+    screen.AddRow( "Manage admins", "manageadmins" );
+    screen.AddRow( "Back", "back" );
+    return true;
+}
+
+void WE_AdminUI_CollectOwners( array<Client@>& owners )
+{
+    owners.resize( 0 );
+    for ( int i = 0; i < maxClients; i++ )
+    {
+        Client @other = @G_GetClient( i );
+        if ( !WE_ClientListed( other, true ) || !other.isOperator )
+            continue;
+        String id = WE_SteamId( other );
+        if ( id.len() == 0 )
+            continue;
+        if ( WE_Operators_IsConfiguredSteamId( id ) || WE_Operators_IsManaged( id ) )
+            continue;
+        owners.insertLast( @other );
+    }
+}
+
+bool WE_AdminUI_BuildOwners( int page, WE_UI_Screen @screen )
+{
+    WE_Operators_Reload();
+
+    array<Client@> owners;
+    WE_AdminUI_CollectOwners( owners );
+
+    int start;
+    int end;
+    page = WE_AdminUI_BeginPage( int( owners.length() ), page, WE_ADMIN_UI_PAGE_SIZE,
+        "Owner", screen, start, end );
+    for ( int i = start; i < end; i++ )
+    {
+        Client @owner = @owners[i];
+        screen.AddRow( "[Owner] " + WE_ClientDisplayName( owner ), "ownerRefresh" );
+    }
+    WE_AdminUI_AddPagerFor( screen, int( owners.length() ), page, WE_ADMIN_UI_PAGE_SIZE );
+    screen.AddRow( "Back", "back" );
+    return true;
+}
+
+bool WE_AdminUI_BuildManageAdmins( int page, WE_UI_Screen @screen )
 {
     WE_Operators_Reload();
 
@@ -319,9 +354,7 @@ bool WE_AdminUI_BuildAdmins( Client @client, int page, WE_UI_Screen @screen )
         String display = WE_AdminUI_ResolveSteamDisplay( id,
             weOperatorsManagedNames[i], weOperatorsManagedClans[i] );
         bool isGlobal = weOperatorsManagedGlobal[i];
-        String source = isGlobal ? "Global" : "Local";
-        if ( WE_Operators_IsConfiguredSteamId( id ) )
-            source += "+Config";
+        String source = isGlobal ? "global" : "local";
         ids.insertLast( id );
         labels.insertLast( "[" + source + "] " + display );
         codes.insertLast( isGlobal ? "g" : "l" );
@@ -339,27 +372,25 @@ bool WE_AdminUI_BuildAdmins( Client @client, int page, WE_UI_Screen @screen )
         codes.insertLast( "c" );
     }
 
-    for ( int i = 0; i < maxClients; i++ )
+    array<Client@> owners;
+    WE_AdminUI_CollectOwners( owners );
+    for ( uint i = 0; i < owners.length(); i++ )
     {
-        Client @other = @G_GetClient( i );
-        if ( !WE_ClientListed( other, true ) || !other.isOperator )
-            continue;
+        Client @other = @owners[i];
         String id = WE_SteamId( other );
-        if ( id.len() == 0 || WE_AdminUI_ListContains( ids, id ) )
+        if ( WE_AdminUI_ListContains( ids, id ) )
             continue;
         ids.insertLast( id );
-        labels.insertLast( "[Engine] " + WE_ClientDisplayName( other ) );
-        codes.insertLast( "e" );
+        labels.insertLast( "[Owner] " + WE_ClientDisplayName( other ) );
+        codes.insertLast( "o" );
     }
 
     int total = int( ids.length() );
     int start;
     int end;
     page = WE_AdminUI_BeginPage( total, page, WE_ADMIN_UI_ADMIN_PAGE_SIZE,
-        "Admins", screen, start, end );
-    screen.AddRow( "Add local admin", "addadminMenu" );
-    if ( WE_Operators_CanManageGlobal( client ) )
-        screen.AddRow( "Add global admin", "addglobaladminMenu" );
+        "Manage admins", screen, start, end );
+    screen.AddRow( "Add admin", "addadminMenu " + page );
     for ( int i = start; i < end; i++ )
         screen.AddRow( labels[i], "admin " + codes[i] + " " + ids[i] );
 
@@ -368,18 +399,13 @@ bool WE_AdminUI_BuildAdmins( Client @client, int page, WE_UI_Screen @screen )
     return true;
 }
 
-bool WE_AdminUI_BuildAddAdmin( const String &in params, int page, WE_UI_Screen @screen )
+bool WE_AdminUI_BuildAddAdmin( int page, WE_UI_Screen @screen )
 {
-    bool isGlobal = params == "g";
     array<Client@> eligible;
     for ( int i = 0; i < maxClients; i++ )
     {
         Client @other = @G_GetClient( i );
         if ( !WE_ClientListed( other, true ) )
-            continue;
-        if ( WE_IsOperator( other ) )
-            continue;
-        if ( WE_SteamId( other ).len() == 0 )
             continue;
         eligible.insertLast( @other );
     }
@@ -387,15 +413,31 @@ bool WE_AdminUI_BuildAddAdmin( const String &in params, int page, WE_UI_Screen @
     int start;
     int end;
     page = WE_AdminUI_BeginPage( int( eligible.length() ), page, WE_ADMIN_UI_PAGE_SIZE,
-        isGlobal ? "Add global admin" : "Add local admin", screen, start, end );
+        "Add admin", screen, start, end );
     for ( int i = start; i < end; i++ )
     {
         Client @other = @eligible[i];
         String label = "#" + ( i + 1 ) + " " + WE_ClientDisplayName( other );
-        String suffix = isGlobal ? " g" : "";
-        screen.AddRow( label, "addadmin " + WE_AdminUI_TargetKey( other ) + suffix );
+        screen.AddRow( label, "addadmin " + WE_AdminUI_TargetKey( other ) );
     }
     WE_AdminUI_AddPagerFor( screen, int( eligible.length() ), page, WE_ADMIN_UI_PAGE_SIZE );
+    screen.AddRow( "Back", "back" );
+    return true;
+}
+
+bool WE_AdminUI_BuildAddScope( Client @client, const String &in params, WE_UI_Screen @screen )
+{
+    Client @target = @WE_AdminUI_Target( params );
+    if ( @target == null )
+    {
+        screen.title = "Player unavailable";
+        screen.AddRow( "Back", "back" );
+        return true;
+    }
+    screen.title = "Add admin " + WE_ClientDisplayName( target );
+    screen.AddRow( "Local admin", "addscope l" );
+    if ( WE_Operators_CanManageGlobal( client ) )
+        screen.AddRow( "Global admin", "addscope g" );
     screen.AddRow( "Back", "back" );
     return true;
 }
@@ -588,7 +630,7 @@ bool WE_AdminUI_BuildAdminInfo( const String &in params, WE_UI_Screen @screen )
     if ( code == "c" )
         screen.title = "Config admin: " + display;
     else
-        screen.title = "Engine op: " + display;
+        screen.title = "Owner: " + display;
     screen.AddRow( "Back", "back" );
     return true;
 }
@@ -681,9 +723,15 @@ bool WE_AdminUI_Build( Client @client, const String &in node, const String &in p
     if ( node == "bans" )
         return WE_AdminUI_BuildBans( page, screen );
     if ( node == "admins" )
-        return WE_AdminUI_BuildAdmins( client, page, screen );
+        return WE_AdminUI_BuildAdmins( screen );
+    if ( node == "owners" )
+        return WE_AdminUI_BuildOwners( page, screen );
+    if ( node == "manageadmins" )
+        return WE_AdminUI_BuildManageAdmins( page, screen );
     if ( node == "addadmin" )
-        return WE_AdminUI_BuildAddAdmin( params, page, screen );
+        return WE_AdminUI_BuildAddAdmin( page, screen );
+    if ( node == "addscope" )
+        return WE_AdminUI_BuildAddScope( client, params, screen );
     if ( node == "player" )
         return WE_AdminUI_BuildPlayer( params, screen );
     if ( node == "team" )
@@ -717,6 +765,18 @@ int WE_AdminUI_ParseIntAfter( const String &in action, const String &in prefix, 
     return rest.toInt();
 }
 
+int WE_AdminUI_PageToken( const String &in params, int index, int fallback )
+{
+    String tok = params.getToken( index );
+    if ( tok.len() > 0 && tok.isNumerical() )
+    {
+        int page = tok.toInt();
+        if ( page >= 1 )
+            return page;
+    }
+    return fallback;
+}
+
 void WE_AdminUI_PlayerFallback( WE_UI_Transition @transition, const String &in message )
 {
     transition.Go( "players", "", 1, message );
@@ -727,7 +787,7 @@ void WE_AdminUI_HandleBack( const String &in node, const String &in params, int 
 {
     if ( node == "player" )
     {
-        transition.Go( "players", "", WE_AdminUI_TargetOriginPage( params ) );
+        transition.Go( "players", "", WE_AdminUI_PageToken( params, 3, 1 ) );
         return;
     }
     if ( node == "team" || node == "giveweapon" || node == "removeweapon"
@@ -747,14 +807,24 @@ void WE_AdminUI_HandleBack( const String &in node, const String &in params, int 
         transition.Go( "root", "", 1 );
         return;
     }
-    if ( node == "addadmin" )
+    if ( node == "owners" || node == "manageadmins" )
     {
         transition.Go( "admins", "", 1 );
         return;
     }
+    if ( node == "addadmin" )
+    {
+        transition.Go( "manageadmins", "", WE_AdminUI_PageToken( params, 0, 1 ) );
+        return;
+    }
+    if ( node == "addscope" )
+    {
+        transition.Go( "addadmin", "" + WE_AdminUI_PageToken( params, 3, 1 ), page );
+        return;
+    }
     if ( node == "admininfo" )
     {
-        transition.Go( "admins", "", page );
+        transition.Go( "manageadmins", "", page );
         return;
     }
     if ( node == "setting" )
@@ -794,21 +864,50 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         transition.Go( "admins", "", 1 );
         return;
     }
+    if ( action == "owners" )
+    {
+        transition.Go( "owners", "", 1 );
+        return;
+    }
+    if ( action == "manageadmins" )
+    {
+        transition.Go( "manageadmins", "", 1 );
+        return;
+    }
+    if ( node == "owners" && action == "ownerRefresh" )
+    {
+        transition.Redraw();
+        return;
+    }
     if ( action == "settings" )
     {
         transition.Go( "settings", "", 1 );
         return;
     }
-    if ( action == "addadminMenu" )
+    if ( action.len() > 13 && action.substr( 0, 13 ) == "addadminMenu " )
     {
-        transition.Go( "addadmin", "", 1 );
+        int origin = WE_AdminUI_ParseIntAfter( action, "addadminMenu ", 1 );
+        if ( origin < 1 )
+            origin = 1;
+        transition.Go( "addadmin", "" + origin, 1 );
         return;
     }
-    if ( action == "addglobaladminMenu" )
+    if ( node == "addscope" && action.len() > 9 && action.substr( 0, 9 ) == "addscope " )
     {
-        if ( !WE_Operators_CanManageGlobal( client ) )
+        String scope = action.substr( 9 );
+        if ( scope != "l" && scope != "g" )
             return;
-        transition.Go( "addadmin", "g", 1 );
+        if ( scope == "g" && !WE_Operators_CanManageGlobal( client ) )
+            return;
+        int originPage = WE_AdminUI_PageToken( params, 3, 1 );
+        Client @scopeTarget = @WE_AdminUI_Target( params );
+        if ( @scopeTarget == null )
+        {
+            transition.Go( "addadmin", "" + originPage, page, "Target disconnected." );
+            return;
+        }
+        transition.Go( "confirmaddadmin",
+            WE_AdminUI_TargetKey( scopeTarget ) + " " + scope + " " + originPage, page );
         return;
     }
     if ( action == "prev" ) { transition.Go( node, params, page > 1 ? page - 1 : 1 ); return; }
@@ -833,9 +932,13 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         transition.Go( "setting", action.substr( 8 ), page );
         return;
     }
-    if ( action.len() > 9 && action.substr( 0, 9 ) == "addadmin " )
+    if ( node == "addadmin" && action.len() > 9 && action.substr( 0, 9 ) == "addadmin " )
     {
-        transition.Go( "confirmaddadmin", action.substr( 9 ), page );
+        String targetKey = action.substr( 9 );
+        if ( targetKey.len() == 0 )
+            return;
+        int originPage = WE_AdminUI_PageToken( params, 0, 1 );
+        transition.Go( "addscope", targetKey + " " + originPage, page );
         return;
     }
     if ( action.len() > 6 && action.substr( 0, 6 ) == "admin " )
@@ -850,7 +953,7 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
             transition.Go( "confirmremoveadmin", steamid + " " + code, page );
             return;
         }
-        if ( code == "c" || code == "e" )
+        if ( code == "c" || code == "o" )
         {
             transition.Go( "admininfo", code + " " + steamid, page );
             return;
@@ -999,7 +1102,7 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
     {
         if ( action == "removeadminCancel" )
         {
-            transition.Go( "admins", "", page );
+            transition.Go( "manageadmins", "", page );
             return;
         }
         if ( action != "confirm" )
@@ -1008,7 +1111,7 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         bool isGlobal = params.getToken( 1 ) == "g";
         if ( !WE_ValidSteamId( steamid ) )
         {
-            transition.Go( "admins", "", page, WE_MSG_ADMIN_MISSING );
+            transition.Go( "manageadmins", "", page, WE_MSG_ADMIN_MISSING );
             return;
         }
         if ( steamid == WE_SteamId( client ) )
@@ -1018,13 +1121,13 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         }
         if ( isGlobal && !WE_Operators_CanManageGlobal( client ) )
         {
-            transition.Go( "admins", "", page, WE_MSG_STORAGE_FAILED );
+            transition.Go( "manageadmins", "", page, WE_MSG_STORAGE_FAILED );
             return;
         }
         WE_Operators_Reload();
         if ( WE_Operators_FindManagedScoped( steamid, isGlobal ) < 0 )
         {
-            transition.Go( "admins", "", page, WE_MSG_ADMIN_MISSING );
+            transition.Go( "manageadmins", "", page, WE_MSG_ADMIN_MISSING );
             return;
         }
         if ( !WE_Operators_RemoveManagedScoped( steamid, isGlobal ) )
@@ -1032,15 +1135,16 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
             transition.Done( WE_MSG_STORAGE_FAILED );
             return;
         }
-        transition.Go( "admins", "", page, WE_MSG_ADMIN_REMOVED );
+        transition.Go( "manageadmins", "", page, WE_MSG_ADMIN_REMOVED );
         return;
     }
 
     if ( node == "confirmaddadmin" )
     {
+        int originPage = WE_AdminUI_PageToken( params, 4, 1 );
         if ( action == "addadminCancel" )
         {
-            transition.Go( "addadmin", "", page );
+            transition.Go( "addadmin", "" + originPage, page );
             return;
         }
         if ( action != "confirm" )
@@ -1048,18 +1152,18 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         Client @target = @WE_AdminUI_Target( params );
         if ( @target == null )
         {
-            transition.Go( "addadmin", "", 1, "Target disconnected." );
+            transition.Go( "addadmin", "" + originPage, page, "Target disconnected." );
             return;
         }
         String steamid = WE_SteamId( target );
         if ( steamid.len() == 0 )
         {
-            transition.Go( "addadmin", "", 1, WE_MSG_ADMIN_NO_STEAM );
+            transition.Go( "addadmin", "" + originPage, page, WE_MSG_ADMIN_NO_STEAM );
             return;
         }
         if ( WE_IsOperator( target ) )
         {
-            transition.Go( "admins", "", 1, WE_MSG_ADMIN_EXISTS );
+            transition.Go( "manageadmins", "", originPage, WE_MSG_ADMIN_EXISTS );
             return;
         }
         bool isGlobal = params.getToken( 3 ) == "g";
@@ -1081,10 +1185,10 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         }
         if ( result == WE_OPERATORS_ADD_EXISTS )
         {
-            transition.Go( "admins", "", 1, WE_MSG_ADMIN_EXISTS );
+            transition.Go( "manageadmins", "", originPage, WE_MSG_ADMIN_EXISTS );
             return;
         }
-        transition.Go( "admins", "", 1, WE_MSG_ADMIN_GRANTED );
+        transition.Go( "manageadmins", "", originPage, WE_MSG_ADMIN_GRANTED );
         return;
     }
 

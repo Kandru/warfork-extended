@@ -40,6 +40,29 @@ WE_UI_Token@ AdminUITest_FindByPrefix( WE_UI_Session @session, const String &in 
     return found;
 }
 
+WE_UI_Token@ AdminUITest_FindByPrefixContaining( WE_UI_Session @session, const String &in node,
+    const String &in prefix, const String &in part )
+{
+    if ( @session == null )
+        return null;
+    WE_UI_Token@ found = null;
+    for ( uint i = 0; i < session.slots.length(); i++ )
+    {
+        WE_UI_Token@ token = @session.slots[i];
+        if ( @token == null )
+            continue;
+        if ( token.node != node || token.action.len() < prefix.len() )
+            continue;
+        if ( token.action.substr( 0, prefix.len() ) != prefix )
+            continue;
+        if ( !WE_ContainsIgnoreCase( token.action, part ) )
+            continue;
+        if ( @found == null || token.id > found.id )
+            @found = @token;
+    }
+    return found;
+}
+
 WE_UI_Token@ AdminUITest_FindPickBySteam( WE_UI_Session @session, const String &in steamid )
 {
     if ( @session == null )
@@ -214,26 +237,66 @@ void test_admin_ui_admin_grant_persist_and_remove()
     WE_UI_Session@ session = @WE_UI_SessionGet( op, false );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "admins" ), "open admins" );
     String admins = WE_Fake_LastCommand();
-    WE_Test_Contains( "admins lists add action", admins, "\"Add local admin\"" );
-    WE_Test_Contains( "admins lists configured operator", admins, "[Config] " + configured );
-    WE_Test_Contains( "admins lists engine operator", admins, "[Engine] Op" );
+    WE_Test_Contains( "admins has owner entry", admins, "\"Owner\"" );
+    WE_Test_Contains( "admins has manage entry", admins, "\"Manage admins\"" );
+    WE_Test_NotContains( "admins hides old add local", admins, "Add local admin" );
+    WE_Test_NotContains( "admins hides old add global", admins, "Add global admin" );
+    WE_Test_NotContains( "admins list moved out of top screen", admins, "[Owner] Op" );
     WE_Test_NotContains( "admins omits non-operator", admins, "Kalle" );
 
-    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "addadminMenu" ),
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "owners" ),
+        "open owners" );
+    String owners = WE_Fake_LastCommand();
+    WE_Test_Contains( "owners page title", owners, "mecu \"Owner 1/1\"" );
+    WE_Test_Contains( "owners lists owner label", owners, "\"[Owner] Op\"" );
+    WE_Test_NotContains( "owners never use engine label", owners, "[Engine]" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "owners", "ownerRefresh" ),
+        "click owner row" );
+    WE_Test_Contains( "owner row redraws owners page", WE_Fake_LastCommand(),
+        "mecu \"Owner 1/1\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "owners", "back" ),
+        "back from owners" );
+    WE_Test_Contains( "owners back returns admins", WE_Fake_LastCommand(), "mecu \"Admins\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "manageadmins" ),
+        "open manage admins" );
+    String manage = WE_Fake_LastCommand();
+    WE_Test_Contains( "manage admins title", manage, "mecu \"Manage admins 1/1\"" );
+    WE_Test_Contains( "manage admins has add action", manage, "\"Add admin\"" );
+    WE_Test_Contains( "manage admins lists configured operator", manage, "[Config] " + configured );
+    WE_Test_Contains( "manage admins lists owner operator", manage, "[Owner] Op" );
+    WE_Test_NotContains( "manage admins omits non-operator", manage, "Kalle" );
+
+    AdminUITest_ClickToken( op,
+        AdminUITest_FindByPrefix( session, "manageadmins", "addadminMenu " ),
         "open add admin" );
     String addList = WE_Fake_LastCommand();
-    WE_Test_Contains( "add admin list labels target", addList, "\"#1 [kandru] Kalle\"" );
+    WE_Test_Contains( "add admin list title", addList, "mecu \"Add admin 1/1\"" );
+    WE_Test_Contains( "add admin list includes owner", addList, "\"#1 Op\"" );
+    WE_Test_Contains( "add admin list labels target", addList, "\"#2 [kandru] Kalle\"" );
     WE_Test_Contains( "add admin list has back", addList, "\"Back\"" );
-    AdminUITest_ClickToken( op, AdminUITest_FindByPrefix( session, "addadmin", "addadmin " ),
+
+    AdminUITest_ClickToken( op,
+        AdminUITest_FindByPrefixContaining( session, "addadmin", "addadmin ", targetId ),
         "select candidate" );
+    String scope = WE_Fake_LastCommand();
+    WE_Test_Contains( "add admin scope title", scope, "mecu \"Add admin [kandru] Kalle\"" );
+    WE_Test_Contains( "add admin scope offers local", scope, "\"Local admin\"" );
+    WE_Test_Contains( "add admin scope offers global", scope, "\"Global admin\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "addscope", "addscope l" ),
+        "choose local scope" );
     WE_Test_Contains( "add admin confirm title", WE_Fake_LastCommand(),
         "mecu \"Add local admin [kandru] Kalle?\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmaddadmin", "addadminCancel" ),
         "cancel add admin" );
-    WE_Test_Contains( "add admin cancel returns list", WE_Fake_LastCommand(), "mecu \"Add local admin 1/1\"" );
+    WE_Test_Contains( "add admin cancel returns candidate list", WE_Fake_LastCommand(),
+        "mecu \"Add admin 1/1\"" );
 
-    AdminUITest_ClickToken( op, AdminUITest_FindByPrefix( session, "addadmin", "addadmin " ),
+    AdminUITest_ClickToken( op,
+        AdminUITest_FindByPrefixContaining( session, "addadmin", "addadmin ", targetId ),
         "reselect candidate" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "addscope", "addscope l" ),
+        "reselect local scope" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmaddadmin", "confirm" ),
         "confirm add admin" );
     WE_Test_Contains( "grant message", WE_Fake_Messages(), WE_MSG_ADMIN_GRANTED );
@@ -242,21 +305,23 @@ void test_admin_ui_admin_grant_persist_and_remove()
     WE_Test_Assert( "target becomes operator", WE_IsOperator( target ) );
     WE_Test_Assert( "target applies operator flag", target.isOperator );
     String grantedScreen = WE_Fake_LastCommand();
-    WE_Test_Contains( "admins screen shows menu label", grantedScreen, "[Local] [kandru] Kalle" );
+    WE_Test_Contains( "grant returns manage admins", grantedScreen, "mecu \"Manage admins 1/1\"" );
+    WE_Test_Contains( "manage screen shows local label", grantedScreen, "[local] [kandru] Kalle" );
 
     WE_Operators_Reload();
     WE_Test_Assert( "managed admin survives reload", WE_Operators_IsManaged( targetId ) );
     WE_Test_Assert( "target remains operator after reload", WE_IsOperator( target ) );
 
-    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "admin l " + targetId ),
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "manageadmins", "admin l " + targetId ),
         "open remove admin" );
     WE_Test_Contains( "remove admin confirm title", WE_Fake_LastCommand(),
         "mecu \"Remove local admin [kandru] Kalle?\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmremoveadmin", "removeadminCancel" ),
         "cancel remove admin" );
-    WE_Test_Contains( "remove admin cancel returns list", WE_Fake_LastCommand(), "mecu \"Admins 1/1\"" );
+    WE_Test_Contains( "remove admin cancel returns manage list", WE_Fake_LastCommand(),
+        "mecu \"Manage admins 1/1\"" );
 
-    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "admin l " + targetId ),
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "manageadmins", "admin l " + targetId ),
         "reopen remove admin" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmremoveadmin", "confirm" ),
         "confirm remove admin" );
@@ -354,19 +419,22 @@ void test_admin_ui_admin_readonly_self_guard_and_storage_failures()
     GT_Command( op, "we_admin", "", 0 );
     WE_UI_Session@ session = @WE_UI_SessionGet( op, false );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "admins" ), "open admins" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "manageadmins" ),
+        "open manage admins" );
     String admins = WE_Fake_LastCommand();
-    WE_Test_Contains( "seeded managed self shown", admins, "[Local] Op" );
+    WE_Test_Contains( "seeded managed self shown", admins, "[local] Op" );
     WE_Test_Contains( "configured admin shown", admins, "[Config] " + configured );
 
-    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "admin c " + configured ),
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "manageadmins", "admin c " + configured ),
         "inspect configured admin" );
     WE_Test_Contains( "configured admin is read-only", WE_Fake_LastCommand(),
         "mecu \"Config admin: " + configured + "\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admininfo", "back" ),
         "back from admin info" );
-    WE_Test_Contains( "admin info back returns to admins", WE_Fake_LastCommand(), "mecu \"Admins 1/1\"" );
+    WE_Test_Contains( "admin info back returns to manage admins", WE_Fake_LastCommand(),
+        "mecu \"Manage admins 1/1\"" );
 
-    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "admin l " + opid ),
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "manageadmins", "admin l " + opid ),
         "open self removal" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmremoveadmin", "confirm" ),
         "confirm self removal" );
@@ -374,10 +442,14 @@ void test_admin_ui_admin_readonly_self_guard_and_storage_failures()
     WE_Test_Contains( "self admin record retained", WE_Fake_FSGet( WE_OperatorsLocalPath() ),
         "admin_" + opid + "=" );
 
-    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "addadminMenu" ),
+    AdminUITest_ClickToken( op,
+        AdminUITest_FindByPrefix( session, "manageadmins", "addadminMenu " ),
         "open add admin for failure" );
-    AdminUITest_ClickToken( op, AdminUITest_FindByPrefix( session, "addadmin", "addadmin " ),
+    AdminUITest_ClickToken( op,
+        AdminUITest_FindByPrefixContaining( session, "addadmin", "addadmin ", targetId ),
         "select target for failure" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "addscope", "addscope l" ),
+        "select local scope for failure" );
     WE_Fake_FSFailWritesFor( WE_OperatorsLocalPath() );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmaddadmin", "confirm" ),
         "confirm failing add" );
@@ -401,6 +473,185 @@ void test_admin_ui_admin_readonly_self_guard_and_storage_failures()
     WE_Test_Contains( "failed remove file unchanged", WE_Fake_FSGet( WE_OperatorsLocalPath() ),
         "admin_" + targetId + "=" );
     WE_Fake_FSClearFailures();
+}
+
+void test_admin_ui_manage_admins_owner_global_and_local_scope()
+{
+    GT_InitGametype();
+    Client @owner = WE_Fake_AddClient( 0, "Owner", "76561198000030000", TEAM_ALPHA );
+    owner.isOperator = true;
+    Client @owner2 = WE_Fake_AddClient( 1, "Owner2", "76561198000030001", TEAM_ALPHA );
+    owner2.isOperator = true;
+    Client @targetGlobal = WE_Fake_AddClient( 2, "^2GlobalGuy", "76561198000030002", TEAM_BETA );
+    targetGlobal.clanName = "red";
+    Client @targetLocal = WE_Fake_AddClient( 3, "LocalGuy", "76561198000030003", TEAM_BETA );
+    Client @configClient = WE_Fake_AddClient( 4, "Cfg", "76561198000030004", TEAM_ALPHA );
+    Client @localAdmin = WE_Fake_AddClient( 5, "LocalAdmin", "76561198000030005", TEAM_ALPHA );
+    String ownerId = WE_SteamId( owner );
+    String globalId = WE_SteamId( targetGlobal );
+    String localId = WE_SteamId( targetLocal );
+    String configId = WE_SteamId( configClient );
+    String localAdminId = WE_SteamId( localAdmin );
+    we_operators.string = configId;
+    WE_Fake_FSSeed( WE_OperatorsLocalPath(),
+        "admin_" + localAdminId + "=LocalAdmin~~1700000000\n" );
+    WE_Operators_Reload();
+    WE_Operators_RefreshAllClients();
+
+    GT_Command( owner, "we_admin", "", 0 );
+    WE_UI_Session@ session = @WE_UI_SessionGet( owner, false );
+    AdminUITest_ClickToken( owner, AdminUITest_FindByAction( session, "root", "admins" ),
+        "open admins for owner flow" );
+    AdminUITest_ClickToken( owner, AdminUITest_FindByAction( session, "admins", "owners" ),
+        "open owners page" );
+    String owners = WE_Fake_LastCommand();
+    WE_Test_Contains( "owners page lists first owner", owners, "\"[Owner] Owner\"" );
+    WE_Test_Contains( "owners page lists second owner", owners, "\"[Owner] Owner2\"" );
+    WE_Test_NotContains( "owners page excludes configured operator", owners, "[Owner] Cfg" );
+    WE_Test_NotContains( "owners page excludes managed operator", owners, "[Owner] LocalAdmin" );
+
+    AdminUITest_ClickToken( owner, AdminUITest_FindByAction( session, "owners", "back" ),
+        "back to admins" );
+    AdminUITest_ClickToken( owner, AdminUITest_FindByAction( session, "admins", "manageadmins" ),
+        "open manage admins for owner flow" );
+    String manage = WE_Fake_LastCommand();
+    WE_Test_Contains( "manage admins title owner flow", manage, "mecu \"Manage admins 1/1\"" );
+    WE_Test_Contains( "manage admins local label", manage, "[local] LocalAdmin" );
+    WE_Test_Contains( "manage admins config label", manage, "[Config] Cfg" );
+    WE_Test_Contains( "manage admins owner label", manage, "[Owner] Owner" );
+    WE_Test_NotContains( "manage admins no engine label", manage, "[Engine]" );
+
+    AdminUITest_ClickToken( owner,
+        AdminUITest_FindByPrefix( session, "manageadmins", "addadminMenu " ),
+        "open add admin list owner flow" );
+    String addList = WE_Fake_LastCommand();
+    WE_Test_Contains( "add list shows first owner", addList, "\"#1 Owner\"" );
+    WE_Test_Contains( "add list shows second owner", addList, "\"#2 Owner2\"" );
+    WE_Test_Contains( "add list shows target with clan", addList, "\"#3 [red] GlobalGuy\"" );
+    WE_Test_Contains( "add list shows configured client", addList, "\"#5 Cfg\"" );
+    WE_Test_Contains( "add list shows managed client", addList, "\"#6 LocalAdmin\"" );
+
+    AdminUITest_ClickToken( owner,
+        AdminUITest_FindByPrefixContaining( session, "addadmin", "addadmin ", globalId ),
+        "select global candidate" );
+    String scope = WE_Fake_LastCommand();
+    WE_Test_Contains( "global scope title", scope, "mecu \"Add admin [red] GlobalGuy\"" );
+    WE_Test_Contains( "global scope offers local", scope, "\"Local admin\"" );
+    WE_Test_Contains( "global scope offers global", scope, "\"Global admin\"" );
+    AdminUITest_ClickToken( owner, AdminUITest_FindByAction( session, "addscope", "addscope g" ),
+        "choose global scope" );
+    WE_Test_Contains( "global confirm title", WE_Fake_LastCommand(),
+        "mecu \"Add global admin [red] GlobalGuy?\"" );
+    AdminUITest_ClickToken( owner, AdminUITest_FindByAction( session, "confirmaddadmin", "confirm" ),
+        "confirm global grant" );
+    WE_Test_Contains( "global grant message", WE_Fake_Messages(), WE_MSG_ADMIN_GRANTED );
+    WE_Test_Contains( "global grant stored globally", WE_Fake_FSGet( WE_OperatorsGlobalPath() ),
+        "admin_" + globalId + "=" );
+    WE_Test_NotContains( "global grant not stored locally", WE_Fake_FSGet( WE_OperatorsLocalPath() ),
+        "admin_" + globalId + "=" );
+    WE_Test_Contains( "manage admins shows global label", WE_Fake_LastCommand(),
+        "[global] [red] GlobalGuy" );
+
+    AdminUITest_ClickToken( owner, AdminUITest_FindByAction( session, "manageadmins", "admin o " + ownerId ),
+        "inspect owner admin" );
+    WE_Test_Contains( "owner info title", WE_Fake_LastCommand(), "mecu \"Owner: Owner\"" );
+    AdminUITest_ClickToken( owner, AdminUITest_FindByAction( session, "admininfo", "back" ),
+        "back from owner info" );
+    WE_Test_Contains( "owner info back returns manage admins", WE_Fake_LastCommand(),
+        "mecu \"Manage admins 1/1\"" );
+
+    AdminUITest_ClickToken( owner, AdminUITest_FindByAction( session, "manageadmins", "admin g " + globalId ),
+        "open global removal" );
+    WE_Test_Contains( "global remove confirm title", WE_Fake_LastCommand(),
+        "mecu \"Remove global admin [red] GlobalGuy?\"" );
+    AdminUITest_ClickToken( owner, AdminUITest_FindByAction( session, "confirmremoveadmin", "removeadminCancel" ),
+        "cancel global removal" );
+    WE_Test_Contains( "global cancel retains record", WE_Fake_FSGet( WE_OperatorsGlobalPath() ),
+        "admin_" + globalId + "=" );
+
+    WE_Test_Assert( "local admin cannot manage global grants",
+        !WE_Operators_CanManageGlobal( localAdmin ) );
+    GT_Command( localAdmin, "we_admin", "", 0 );
+    WE_UI_Session@ localSession = @WE_UI_SessionGet( localAdmin, false );
+    AdminUITest_ClickToken( localAdmin, AdminUITest_FindByAction( localSession, "root", "admins" ),
+        "open admins as local admin" );
+    AdminUITest_ClickToken( localAdmin, AdminUITest_FindByAction( localSession, "admins", "manageadmins" ),
+        "open manage admins as local admin" );
+    AdminUITest_ClickToken( localAdmin,
+        AdminUITest_FindByPrefix( localSession, "manageadmins", "addadminMenu " ),
+        "open add admin as local admin" );
+    AdminUITest_ClickToken( localAdmin,
+        AdminUITest_FindByPrefixContaining( localSession, "addadmin", "addadmin ", localId ),
+        "select local candidate" );
+    String localScope = WE_Fake_LastCommand();
+    WE_Test_Contains( "local scope offers local", localScope, "\"Local admin\"" );
+    WE_Test_NotContains( "local scope hides global", localScope, "Global admin" );
+    AdminUITest_ClickToken( localAdmin,
+        AdminUITest_FindByAction( localSession, "addscope", "addscope l" ),
+        "choose local scope as local admin" );
+    WE_Test_Contains( "local confirm title", WE_Fake_LastCommand(),
+        "mecu \"Add local admin LocalGuy?\"" );
+    AdminUITest_ClickToken( localAdmin,
+        AdminUITest_FindByAction( localSession, "confirmaddadmin", "confirm" ),
+        "confirm local grant" );
+    WE_Test_Contains( "local grant message", WE_Fake_Messages(), WE_MSG_ADMIN_GRANTED );
+    WE_Test_Contains( "local grant stored locally", WE_Fake_FSGet( WE_OperatorsLocalPath() ),
+        "admin_" + localId + "=" );
+    WE_Test_Contains( "manage admins shows local target label", WE_Fake_LastCommand(),
+        "[local] LocalGuy" );
+}
+
+void test_admin_ui_manage_admins_pagination_preserves_origin()
+{
+    GT_InitGametype();
+    Client @op = WE_Fake_AddClient( 0, "Owner", "76561198000032000", TEAM_ALPHA );
+    op.isOperator = true;
+    String data = "";
+    for ( int i = 1; i <= 8; i++ )
+    {
+        String id = "7656119800003100" + i;
+        data += "admin_" + id + "=Admin" + i + "~~1700000000\n";
+    }
+    WE_Fake_FSSeed( WE_OperatorsLocalPath(), data );
+    WE_Operators_Reload();
+
+    GT_Command( op, "we_admin", "", 0 );
+    WE_UI_Session@ session = @WE_UI_SessionGet( op, false );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "admins" ),
+        "open admins for paging" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "manageadmins" ),
+        "open manage admins for paging" );
+    WE_Test_Contains( "manage admins full page count", WE_Fake_LastCommand(),
+        "mecu \"Manage admins 1/2\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "manageadmins", "next" ),
+        "next manage admins page" );
+    WE_Test_Contains( "manage admins second page", WE_Fake_LastCommand(),
+        "mecu \"Manage admins 2/2\"" );
+
+    AdminUITest_ClickToken( op,
+        AdminUITest_FindByPrefix( session, "manageadmins", "addadminMenu " ),
+        "open add admin from page two" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "addadmin", "back" ),
+        "back from add admin" );
+    WE_Test_Contains( "add admin back preserves manage page", WE_Fake_LastCommand(),
+        "mecu \"Manage admins 2/2\"" );
+
+    AdminUITest_ClickToken( op,
+        AdminUITest_FindByAction( session, "manageadmins", "admin o 76561198000032000" ),
+        "inspect owner from page two" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admininfo", "back" ),
+        "back from owner info page two" );
+    WE_Test_Contains( "owner info back preserves manage page", WE_Fake_LastCommand(),
+        "mecu \"Manage admins 2/2\"" );
+
+    AdminUITest_ClickToken( op,
+        AdminUITest_FindByAction( session, "manageadmins", "admin l 76561198000031008" ),
+        "open removal from page two" );
+    AdminUITest_ClickToken( op,
+        AdminUITest_FindByAction( session, "confirmremoveadmin", "removeadminCancel" ),
+        "cancel removal from page two" );
+    WE_Test_Contains( "removal cancel preserves manage page", WE_Fake_LastCommand(),
+        "mecu \"Manage admins 2/2\"" );
 }
 
 void test_admin_grants_global_and_local_scopes()

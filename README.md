@@ -60,7 +60,7 @@ permissions.
 | `we_changeteam <userid> <team>` | Operator | Move a player to a joinable team. |
 | `we_awardGive <userid> <award_id>` | Operator | Grant a catalog award. |
 | `we_awardRemove <userid> <award_id>` | Operator | Remove one count of a catalog award. |
-| `we_admin` | Operator | Open the server-driven operator menu. Nested screens have Back navigation; the menu manages active bans (newest first), adds/removes UI-managed admins, controls Warfork's native bot count/difficulty/personality/dummy settings (including respawning bots), and shows every `we_*` setting with runtime editing for toggles/numeric values. |
+| `we_admin` | Operator | Open the server-driven operator menu. Nested screens have Back navigation; the menu manages active bans (newest first), lists owners, lets operators use Manage admins to add or remove local UI-managed admins and owners additionally manage global admins, controls Warfork's native bot count/difficulty/personality/dummy settings (including respawning bots), and shows every `we_*` setting with runtime editing for toggles/numeric values. |
 | `we_vote` | Everyone | Open the active end-of-match map vote. |
 
 Most player-targeted commands accept a player slot/userid or a unique,
