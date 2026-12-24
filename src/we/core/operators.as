@@ -156,35 +156,29 @@ void WE_Operators_GetCvarSteamIds( String[]@ ids )
     ids.resize( 0 );
     WE_Operators_RefreshCache();
 
-    String list = we_operators.string;
     String token = "";
-    uint n = list.len();
-    for ( uint i = 0; i <= n; i++ )
+    for ( uint i = 0; i < weOperatorsNormalized.len(); i++ )
     {
-        String ch = ( i < n ) ? list.substr( i, 1 ) : ",";
-        if ( ch == "," || ch == " " || ch == "\t" || i == n )
+        String ch = weOperatorsNormalized.substr( i, 1 );
+        if ( ch != "," )
         {
-            if ( token.len() > 0 )
-            {
-                if ( WE_ValidSteamId( token ) )
-                {
-                    bool exists = false;
-                    for ( uint k = 0; k < ids.length(); k++ )
-                    {
-                        if ( ids[k] == token )
-                        {
-                            exists = true;
-                            break;
-                        }
-                    }
-                    if ( !exists )
-                        ids.insertLast( token );
-                }
-                token = "";
-            }
+            token += ch;
             continue;
         }
-        token += ch;
+        if ( token.len() == 0 )
+            continue;
+        bool exists = false;
+        for ( uint k = 0; k < ids.length(); k++ )
+        {
+            if ( ids[k] == token )
+            {
+                exists = true;
+                break;
+            }
+        }
+        if ( !exists )
+            ids.insertLast( token );
+        token = "";
     }
 }
 

@@ -98,6 +98,14 @@ void WE_AdminUI_AddPager( WE_UI_Screen @screen, int page, int pages )
         screen.AddRow( "Next page", "next" );
 }
 
+void WE_AdminUI_AddPagerFor( WE_UI_Screen @screen, int total, int page, int pageSize )
+{
+    int pages = ( total + pageSize - 1 ) / pageSize;
+    if ( pages < 1 )
+        pages = 1;
+    WE_AdminUI_AddPager( screen, page, pages );
+}
+
 int WE_AdminUI_ClampPage( int page, int pages )
 {
     if ( pages < 1 )
@@ -106,6 +114,21 @@ int WE_AdminUI_ClampPage( int page, int pages )
         return 1;
     if ( page > pages )
         return pages;
+    return page;
+}
+
+int WE_AdminUI_BeginPage( int total, int page, int pageSize, const String &in title,
+    WE_UI_Screen @screen, int &out start, int &out end )
+{
+    int pages = ( total + pageSize - 1 ) / pageSize;
+    if ( pages < 1 )
+        pages = 1;
+    page = WE_AdminUI_ClampPage( page, pages );
+    screen.title = title + " " + page + "/" + pages;
+    start = ( page - 1 ) * pageSize;
+    end = start + pageSize;
+    if ( end > total )
+        end = total;
     return page;
 }
 
@@ -201,7 +224,7 @@ bool WE_AdminUI_FindBanIndex( const String &in steamid, int &out result )
     return false;
 }
 
-bool WE_AdminUI_BuildRoot( Client @client, WE_UI_Screen @screen )
+bool WE_AdminUI_BuildRoot( WE_UI_Screen @screen )
 {
     screen.title = "Admin";
     screen.AddRow( "Players", "players" );
@@ -221,23 +244,17 @@ bool WE_AdminUI_BuildPlayers( Client @client, int page, WE_UI_Screen @screen )
             listed.insertLast( @other );
     }
 
-    int pages = ( int( listed.length() ) + WE_ADMIN_UI_PAGE_SIZE - 1 ) / WE_ADMIN_UI_PAGE_SIZE;
-    if ( pages < 1 )
-        pages = 1;
-    page = WE_AdminUI_ClampPage( page, pages );
-    screen.title = "Players " + page + "/" + pages;
-
-    int start = ( page - 1 ) * WE_ADMIN_UI_PAGE_SIZE;
-    int end = start + WE_ADMIN_UI_PAGE_SIZE;
-    if ( end > int( listed.length() ) )
-        end = listed.length();
+    int start;
+    int end;
+    page = WE_AdminUI_BeginPage( int( listed.length() ), page, WE_ADMIN_UI_PAGE_SIZE,
+        "Players", screen, start, end );
     for ( int i = start; i < end; i++ )
     {
         Client @other = @listed[i];
         String label = "#" + ( i + 1 ) + " " + WE_ClientDisplayName( other );
         screen.AddRow( label, "pick " + WE_AdminUI_TargetParams( other, page ) );
     }
-    WE_AdminUI_AddPager( screen, page, pages );
+    WE_AdminUI_AddPagerFor( screen, int( listed.length() ), page, WE_ADMIN_UI_PAGE_SIZE );
     screen.AddRow( "Back", "back" );
     return true;
 }
@@ -265,23 +282,17 @@ bool WE_AdminUI_BuildBans( int page, WE_UI_Screen @screen )
     }
 
     int total = int( active.length() );
-    int pages = ( total + WE_ADMIN_UI_PAGE_SIZE - 1 ) / WE_ADMIN_UI_PAGE_SIZE;
-    if ( pages < 1 )
-        pages = 1;
-    page = WE_AdminUI_ClampPage( page, pages );
-    screen.title = "Bans " + page + "/" + pages;
-
-    int start = ( page - 1 ) * WE_ADMIN_UI_PAGE_SIZE;
-    int end = start + WE_ADMIN_UI_PAGE_SIZE;
-    if ( end > total )
-        end = total;
+    int start;
+    int end;
+    page = WE_AdminUI_BeginPage( total, page, WE_ADMIN_UI_PAGE_SIZE,
+        "Bans", screen, start, end );
     for ( int i = start; i < end; i++ )
     {
         int index = active[i];
         String steamid = weBanListSteamId[index];
         screen.AddRow( WE_AdminUI_BanLabel( index ), "unban " + steamid );
     }
-    WE_AdminUI_AddPager( screen, page, pages );
+    WE_AdminUI_AddPagerFor( screen, total, page, WE_ADMIN_UI_PAGE_SIZE );
     screen.AddRow( "Back", "back" );
     return true;
 }
@@ -331,21 +342,15 @@ bool WE_AdminUI_BuildAdmins( int page, WE_UI_Screen @screen )
     }
 
     int total = int( ids.length() );
-    int pages = ( total + WE_ADMIN_UI_ADMIN_PAGE_SIZE - 1 ) / WE_ADMIN_UI_ADMIN_PAGE_SIZE;
-    if ( pages < 1 )
-        pages = 1;
-    page = WE_AdminUI_ClampPage( page, pages );
-    screen.title = "Admins " + page + "/" + pages;
+    int start;
+    int end;
+    page = WE_AdminUI_BeginPage( total, page, WE_ADMIN_UI_ADMIN_PAGE_SIZE,
+        "Admins", screen, start, end );
     screen.AddRow( "Add admin", "addadminMenu" );
-
-    int start = ( page - 1 ) * WE_ADMIN_UI_ADMIN_PAGE_SIZE;
-    int end = start + WE_ADMIN_UI_ADMIN_PAGE_SIZE;
-    if ( end > total )
-        end = total;
     for ( int i = start; i < end; i++ )
         screen.AddRow( labels[i], "admin " + codes[i] + " " + ids[i] );
 
-    WE_AdminUI_AddPager( screen, page, pages );
+    WE_AdminUI_AddPagerFor( screen, total, page, WE_ADMIN_UI_ADMIN_PAGE_SIZE );
     screen.AddRow( "Back", "back" );
     return true;
 }
@@ -365,23 +370,17 @@ bool WE_AdminUI_BuildAddAdmin( int page, WE_UI_Screen @screen )
         eligible.insertLast( @other );
     }
 
-    int pages = ( int( eligible.length() ) + WE_ADMIN_UI_PAGE_SIZE - 1 ) / WE_ADMIN_UI_PAGE_SIZE;
-    if ( pages < 1 )
-        pages = 1;
-    page = WE_AdminUI_ClampPage( page, pages );
-    screen.title = "Add admin " + page + "/" + pages;
-
-    int start = ( page - 1 ) * WE_ADMIN_UI_PAGE_SIZE;
-    int end = start + WE_ADMIN_UI_PAGE_SIZE;
-    if ( end > int( eligible.length() ) )
-        end = eligible.length();
+    int start;
+    int end;
+    page = WE_AdminUI_BeginPage( int( eligible.length() ), page, WE_ADMIN_UI_PAGE_SIZE,
+        "Add admin", screen, start, end );
     for ( int i = start; i < end; i++ )
     {
         Client @other = @eligible[i];
         String label = "#" + ( i + 1 ) + " " + WE_ClientDisplayName( other );
         screen.AddRow( label, "addadmin " + WE_AdminUI_TargetKey( other ) );
     }
-    WE_AdminUI_AddPager( screen, page, pages );
+    WE_AdminUI_AddPagerFor( screen, int( eligible.length() ), page, WE_ADMIN_UI_PAGE_SIZE );
     screen.AddRow( "Back", "back" );
     return true;
 }
@@ -455,19 +454,13 @@ bool WE_AdminUI_BuildWeapons( const String &in params, int page, WE_UI_Screen @s
         labels.insertLast( item.name );
     }
 
-    int pages = ( int( tags.length() ) + WE_ADMIN_UI_PAGE_SIZE - 1 ) / WE_ADMIN_UI_PAGE_SIZE;
-    if ( pages < 1 )
-        pages = 1;
-    page = WE_AdminUI_ClampPage( page, pages );
-    screen.title = "Weapon " + page + "/" + pages;
-
-    int start = ( page - 1 ) * WE_ADMIN_UI_PAGE_SIZE;
-    int end = start + WE_ADMIN_UI_PAGE_SIZE;
-    if ( end > int( tags.length() ) )
-        end = tags.length();
+    int start;
+    int end;
+    page = WE_AdminUI_BeginPage( int( tags.length() ), page, WE_ADMIN_UI_PAGE_SIZE,
+        "Weapon", screen, start, end );
     for ( int i = start; i < end; i++ )
         screen.AddRow( labels[i], "item " + tags[i] );
-    WE_AdminUI_AddPager( screen, page, pages );
+    WE_AdminUI_AddPagerFor( screen, int( tags.length() ), page, WE_ADMIN_UI_PAGE_SIZE );
     screen.AddRow( "Back", "back" );
     return true;
 }
@@ -482,20 +475,13 @@ bool WE_AdminUI_BuildAwards( const String &in params, int page, WE_UI_Screen @sc
         return true;
     }
 
-    int total = weAwardCount;
-    int pages = ( total + WE_ADMIN_UI_PAGE_SIZE - 1 ) / WE_ADMIN_UI_PAGE_SIZE;
-    if ( pages < 1 )
-        pages = 1;
-    page = WE_AdminUI_ClampPage( page, pages );
-    screen.title = "Award " + page + "/" + pages;
-
-    int start = ( page - 1 ) * WE_ADMIN_UI_PAGE_SIZE;
-    int end = start + WE_ADMIN_UI_PAGE_SIZE;
-    if ( end > total )
-        end = total;
+    int start;
+    int end;
+    page = WE_AdminUI_BeginPage( weAwardCount, page, WE_ADMIN_UI_PAGE_SIZE,
+        "Award", screen, start, end );
     for ( int i = start; i < end; i++ )
         screen.AddRow( weAwardTitle[i] + " (" + weAwardId[i] + ")", "award " + i );
-    WE_AdminUI_AddPager( screen, page, pages );
+    WE_AdminUI_AddPagerFor( screen, weAwardCount, page, WE_ADMIN_UI_PAGE_SIZE );
     screen.AddRow( "Back", "back" );
     return true;
 }
@@ -593,7 +579,7 @@ bool WE_AdminUI_Build( Client @client, const String &in node, const String &in p
         return false;
 
     if ( node == "root" || node.len() == 0 )
-        return WE_AdminUI_BuildRoot( client, screen );
+        return WE_AdminUI_BuildRoot( screen );
     if ( node == "players" )
         return WE_AdminUI_BuildPlayers( client, page, screen );
     if ( node == "bans" )
