@@ -27,6 +27,23 @@ String WE_Stats_SummaryKey( const String &in mode, const String &in scope )
     return "b" + mode.len() + "_" + mode + scope;
 }
 
+bool WE_Stats_IsSummaryKey( const String &in key )
+{
+    if ( key.len() < 4 || key.substr( 0, 1 ) != "b" )
+        return false;
+    uint i = 1;
+    while ( i < key.len() )
+    {
+        String ch = key.substr( i, 1 );
+        if ( ch == "_" )
+            break;
+        if ( !WE_CharInSet( ch, "0123456789" ) )
+            return false;
+        i++;
+    }
+    return i > 1 && i + 1 < key.len() && key.substr( i, 1 ) == "_";
+}
+
 String WE_Stats_HistoryKey( const String &in sessionId )
 {
     return "h_" + sessionId;
@@ -487,7 +504,7 @@ void WE_Stats_LoadAll()
                     weStatsRaceBests.insertLast( @r );
                 continue;
             }
-            if ( k.len() < 3 || k.substr( 0, 2 ) != "b_" )
+            if ( !WE_Stats_IsSummaryKey( k ) )
                 continue;
             WE_StatsSummary@ s = WE_Stats_DecodeSummary( v );
             if ( @s == null )

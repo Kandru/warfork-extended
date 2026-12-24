@@ -329,6 +329,32 @@ void test_stats_minimum_counts_humans_only_and_bots_are_ignored()
     WE_Test_EqualUInt( "two human participants", weStatsSession.participants.length(), 2 );
 }
 
+void test_stats_preloads_indexed_players_at_map_start()
+{
+    String steam = "76561198000002070";
+    String path = WE_Stats_PlayerPath( steam );
+    String summaryKey = WE_Stats_SummaryKey( "dm", WE_STATS_SCOPE_ALL );
+    WE_StatsSummary@ summary = WE_StatsSummary();
+    summary.steamid = steam;
+    summary.name = "Alice";
+    summary.mode = "dm";
+    summary.scope = WE_STATS_SCOPE_ALL;
+    summary.updated = 100;
+    summary.counters[WE_STATS_KILLS] = 7;
+    WE_Fake_FSSeed( WE_STATS_INDEX_PATH, "p_" + steam + "=Alice\n" );
+    WE_Fake_FSSeed( path, summaryKey + "=" + WE_Stats_EncodeSummary( summary ) + "\n" );
+
+    GT_InitGametype();
+    // The document was loaded into memory at map start; a later disk change
+    // must not affect the cached statistics document for this map.
+    WE_Fake_FSSeed( path, "" );
+    WE_StatsSummary @loaded = WE_Stats_FindSummary( steam, "dm", WE_STATS_SCOPE_ALL );
+    WE_Test_Assert( "indexed summary loaded at map start", @loaded != null );
+    WE_Test_EqualInt( "preloaded summary counters", loaded.counters[WE_STATS_KILLS], 7 );
+    WE_Test_Contains( "preloaded stats document cached",
+        WE_StoreGet( path, summaryKey ), "" + WE_STATS_VERSION );
+}
+
 void test_stats_string_tiebreakers_and_sorting()
 {
     String steamA = "76561198000000010";
