@@ -52,6 +52,17 @@ String WE_UI_ClientIdentity( Client @client )
     return "slot:" + client.playerNum + ":" + client.name;
 }
 
+// Scope helper for per-user providers (for example future player settings):
+// actions whose target identity is carried in server-owned params/actions can
+// require that it matches the caller. This is not a substitute for each
+// provider's own authorization callback.
+bool WE_UI_ClientOwnsIdentity( Client @client, const String &in identity )
+{
+    if ( @client == null || identity.len() == 0 )
+        return false;
+    return WE_UI_ClientIdentity( client ) == identity;
+}
+
 int WE_UI_ClientIndex( Client @client )
 {
     if ( @client == null )
@@ -120,8 +131,20 @@ WE_UI_Token@ WE_UI_TokenAlloc( WE_UI_Session @session, const String &in provider
         if ( used )
             continue;
 
-        int slot = session.cursor;
-        session.cursor = ( session.cursor + 1 ) % WE_UI_TOKEN_SLOTS;
+        int slot = -1;
+        for ( int free = 0; free < WE_UI_TOKEN_SLOTS; free++ )
+        {
+            if ( @session.slots[free] == null )
+            {
+                slot = free;
+                break;
+            }
+        }
+        if ( slot < 0 )
+        {
+            slot = session.cursor;
+            session.cursor = ( session.cursor + 1 ) % WE_UI_TOKEN_SLOTS;
+        }
         WE_UI_Token@ token = WE_UI_Token();
         token.id = id;
         token.provider = provider;

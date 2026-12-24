@@ -67,7 +67,7 @@ void AdminUITest_ClickToken( Client @client, WE_UI_Token @token, const String &i
     WE_Test_Assert( label + ": token exists", @token != null );
     if ( @token == null )
         return;
-    WE_UI_Cmd_Act( client, "" + token.id, 1 );
+    GT_Command( client, WE_UI_ACTION_COMMAND, "" + token.id, 1 );
 }
 
 void test_admin_ui_back_navigation_and_player_labels()
@@ -194,7 +194,7 @@ void test_admin_ui_bans_active_sorted_format_and_confirm()
     WE_Test_Contains( "next newest becomes first row", WE_Fake_LastCommand(), "\"" + nextNewestLabel + "\"" );
 
     WE_Fake_Advance( 500 );
-    WE_UI_Cmd_Act( op, staleConfirmId, 1 );
+    GT_Command( op, WE_UI_ACTION_COMMAND, staleConfirmId, 1 );
     WE_Test_Contains( "stale confirm reports gone", WE_Fake_Messages(), WE_MSG_UNBAN_GONE );
 }
 

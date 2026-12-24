@@ -6,6 +6,10 @@ const int WE_UI_MAX_TITLE = 44;
 const int WE_UI_MAX_LABEL = 46;
 const int WE_UI_MAX_COMMAND = 820;
 
+// Internal client-to-server callback used by rendered menu buttons. Kept
+// distinct from player-facing commands and omitted from we_help.
+const String WE_UI_ACTION_COMMAND = "we_ui_action";
+
 // Open classes. Locks may suppress anything except their owning provider.
 const int WE_UI_KIND_USER = 1;
 const int WE_UI_KIND_OPTIONAL = 2;
@@ -83,6 +87,11 @@ class WE_UI_Transition
 
 funcdef bool WE_UI_BuildFn( Client @client, const String &in node, const String &in params, int page, WE_UI_Screen @screen );
 funcdef void WE_UI_ActionFn( Client @client, const String &in node, const String &in params, int page, const String &in action, WE_UI_Transition @transition );
+// Provider-owned authorization. Invoked before rendering a screen (action is
+// empty) and again before executing a stored token action. Must fail closed and
+// return a user-facing reason on denial without printing it.
+funcdef bool WE_UI_AuthorizeFn( Client @client, const String &in node, const String &in params,
+    const String &in action, String &out reason );
 
 class WE_UI_Provider
 {
@@ -90,6 +99,7 @@ class WE_UI_Provider
     int kind;
     WE_UI_BuildFn@ build;
     WE_UI_ActionFn@ action;
+    WE_UI_AuthorizeFn@ authorize;
 
     WE_UI_Provider()
     {

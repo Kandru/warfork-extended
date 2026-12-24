@@ -16,9 +16,10 @@ WE_UI_Provider@ WE_UI_FindProvider( const String &in id )
     return null;
 }
 
-bool WE_UI_RegisterProvider( const String &in id, int kind, WE_UI_BuildFn @build, WE_UI_ActionFn @action )
+bool WE_UI_RegisterProvider( const String &in id, int kind, WE_UI_BuildFn @build,
+    WE_UI_ActionFn @action, WE_UI_AuthorizeFn @authorize )
 {
-    if ( id.len() == 0 || id.len() > 32 || @build == null || @action == null )
+    if ( id.len() == 0 || id.len() > 32 || @build == null || @action == null || @authorize == null )
         return false;
     if ( kind != WE_UI_KIND_USER && kind != WE_UI_KIND_OPTIONAL
         && kind != WE_UI_KIND_CRITICAL && kind != WE_UI_KIND_VOTE )
@@ -31,6 +32,7 @@ bool WE_UI_RegisterProvider( const String &in id, int kind, WE_UI_BuildFn @build
     provider.kind = kind;
     @provider.build = @build;
     @provider.action = @action;
+    @provider.authorize = @authorize;
     weUIProviders.insertLast( @provider );
     return true;
 }

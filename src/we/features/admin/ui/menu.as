@@ -7,16 +7,21 @@ const int WE_ADMIN_UI_PAGE_SIZE = 7;
 const int WE_ADMIN_UI_ADMIN_PAGE_SIZE = 6;
 const String WE_ADMIN_UI_REASON = "admin menu";
 
-bool WE_AdminUI_Allowed( Client @client )
+bool WE_AdminUI_HasAccess( Client @client )
 {
     if ( we_enabled.integer != 1 || @client == null )
         return false;
-    if ( !WE_IsOperator( client ) )
-    {
-        WE_Print( client, WE_MSG_ADMIN_REQUIRED );
-        return false;
-    }
-    return true;
+    return WE_IsOperator( client );
+}
+
+bool WE_AdminUI_Authorize( Client @client, const String &in node, const String &in params,
+    const String &in action, String &out reason )
+{
+    reason = "";
+    if ( WE_AdminUI_HasAccess( client ) )
+        return true;
+    reason = WE_MSG_ADMIN_REQUIRED;
+    return false;
 }
 
 int WE_AdminUI_IdentityHash( const String &in text )
@@ -576,7 +581,7 @@ bool WE_AdminUI_BuildAdminInfo( const String &in params, WE_UI_Screen @screen )
 
 bool WE_AdminUI_Build( Client @client, const String &in node, const String &in params, int page, WE_UI_Screen @screen )
 {
-    if ( !WE_AdminUI_Allowed( client ) )
+    if ( !WE_AdminUI_HasAccess( client ) )
         return false;
 
     if ( node == "root" || node.len() == 0 )
@@ -667,7 +672,7 @@ void WE_AdminUI_HandleBack( const String &in node, const String &in params, int 
 void WE_AdminUI_Act( Client @client, const String &in node, const String &in params, int page,
     const String &in action, WE_UI_Transition @transition )
 {
-    if ( !WE_AdminUI_Allowed( client ) )
+    if ( !WE_AdminUI_HasAccess( client ) )
     {
         transition.Done();
         return;
@@ -1078,5 +1083,6 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
 
 void WE_AdminUI_Register()
 {
-    WE_UI_RegisterProvider( WE_ADMIN_UI_PROVIDER, WE_UI_KIND_USER, @WE_AdminUI_Build, @WE_AdminUI_Act );
+    WE_UI_RegisterProvider( WE_ADMIN_UI_PROVIDER, WE_UI_KIND_USER,
+        @WE_AdminUI_Build, @WE_AdminUI_Act, @WE_AdminUI_Authorize );
 }

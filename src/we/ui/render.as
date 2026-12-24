@@ -65,7 +65,8 @@ int WE_UI_SendScreen( Client @client, WE_UI_Provider @provider, const String &in
         // nextId is the ID the allocator will hand out unless a live-token
         // collision skips it. Keep a safety margin below the client cap.
         int estimateId = session.nextId;
-        String line = " " + WE_UI_Quote( label ) + " " + WE_UI_Quote( "we_ui_act " + estimateId );
+        String line = " " + WE_UI_Quote( label ) + " "
+            + WE_UI_Quote( WE_UI_ACTION_COMMAND + " " + estimateId );
         if ( command.len() + line.len() + 8 > WE_UI_MAX_COMMAND )
             break;
 
@@ -73,7 +74,8 @@ int WE_UI_SendScreen( Client @client, WE_UI_Provider @provider, const String &in
             node, params, page, screen.actions[i] );
         if ( @token == null )
             break;
-        command += " " + WE_UI_Quote( label ) + " " + WE_UI_Quote( "we_ui_act " + token.id );
+        command += " " + WE_UI_Quote( label ) + " "
+            + WE_UI_Quote( WE_UI_ACTION_COMMAND + " " + token.id );
         rows++;
     }
 

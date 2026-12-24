@@ -185,13 +185,13 @@ void test_admin_ui_command_renders_and_navigates()
     WE_UI_Token@ playersToken = @WE_UI_TokenFind( session, 1 );
     WE_Test_Assert( "players token exists", @playersToken != null );
     WE_Test_EqualString( "players token action", playersToken.action, "players" );
-    WE_UI_Cmd_Act( op, "1", 1 );
+    GT_Command( op, WE_UI_ACTION_COMMAND, "1", 1 );
     WE_Test_EqualInt( "navigation emitted second menu", WE_Fake_LastCommandCount(), before + 2 );
     String playersMenu = WE_Fake_LastCommand();
     WE_Test_Contains( "players menu title", playersMenu, "mecu \"Players" );
     WE_Test_Contains( "players menu lists target", playersMenu, "Target" );
-    WE_UI_Cmd_Act( op, "1", 1 );
+    GT_Command( op, WE_UI_ACTION_COMMAND, "1", 1 );
     WE_Test_EqualInt( "debounced duplicate click ignored", WE_Fake_LastCommandCount(), before + 2 );
-    WE_UI_Cmd_Act( op, "bad", 1 );
+    GT_Command( op, WE_UI_ACTION_COMMAND, "bad", 1 );
     WE_Test_Contains( "invalid token acts expired", WE_Fake_Messages(), "Menu action expired" );
 }

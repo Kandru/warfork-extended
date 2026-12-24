@@ -37,20 +37,32 @@ class TestMenuFrameworkWiring(unittest.TestCase):
         self.assertIn("WE_UI_MAX_COMMAND = 820", types)
 
     def test_buttons_delegate_to_server_action_and_not_raw_commands(self):
+        types = (SRC / "ui" / "types.as").read_text(encoding="utf-8")
         render = (SRC / "ui" / "render.as").read_text(encoding="utf-8")
-        self.assertIn('"we_ui_act " + token.id', render)
+        gateway = (SRC / "ui" / "gateway.as").read_text(encoding="utf-8")
+        self.assertIn('WE_UI_ACTION_COMMAND = "we_ui_action"', types)
+        self.assertIn("WE_UI_ACTION_COMMAND + \" \" + token.id", render)
         # CG_SC_MenuCustom prepends "cmd " itself; a second prefix would break.
-        self.assertNotIn('"cmd we_ui_act', render)
+        self.assertNotIn('"cmd we_ui_action', render)
+        self.assertNotIn("we_ui_act", render)
         allowed_line = next(
             line for line in render.splitlines() if "WE_UI_TEXT_CHARS =" in line
         )
         payload = allowed_line.split("=", 1)[1].strip().strip('";')
         for forbidden in ('<', '>', '&', '"', "'", '\\', ';'):
             self.assertNotIn(forbidden, payload)
+        # Every provider must register an authorization callback, and the
+        # gateway must invoke it before rendering and before executing tokens.
+        self.assertIn("WE_UI_AuthorizeFn@ authorize", types)
+        providers = (SRC / "ui" / "providers.as").read_text(encoding="utf-8")
+        self.assertIn("@authorize == null", providers)
+        self.assertIn("provider.authorize(", gateway)
+        self.assertIn("WE_UI_ProviderAuthorized(", gateway)
 
     def test_admin_actions_use_services_not_reconstructed_commands(self):
         menu = (SRC / "features/admin" / "ui" / "menu.as").read_text(encoding="utf-8")
         self.assertIn("WE_UI_RegisterProvider(", menu)
+        self.assertIn("@WE_AdminUI_Authorize", menu)
         self.assertNotIn("G_CmdExecute", menu)
         self.assertNotIn("client.execGameCommand", menu)
         commands = (SRC / "features" / "admin" / "commands.as").read_text(encoding="utf-8")
@@ -76,6 +88,10 @@ class TestMenuFrameworkWiring(unittest.TestCase):
         for key in expected:
             self.assertIn(f'"{key}"', get_body, key)
             self.assertIn(f'"{key}"', set_body, key)
+
+    def test_map_vote_registers_authorization(self):
+        vote = (SRC / "features" / "mapvote" / "mapvote.as").read_text(encoding="utf-8")
+        self.assertIn("@WE_MapVote_Authorize", vote)
 
     def test_map_vote_holds_transition_and_lock(self):
         vote = (SRC / "features" / "mapvote" / "mapvote.as").read_text(encoding="utf-8")

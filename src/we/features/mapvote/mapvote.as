@@ -122,6 +122,23 @@ bool WE_MapVote_Eligible( Client @client )
     return WE_ClientListed( client, true );
 }
 
+bool WE_MapVote_Authorize( Client @client, const String &in node, const String &in params,
+    const String &in action, String &out reason )
+{
+    reason = "";
+    if ( !WE_MapVote_FeatureOn() || !weMapVoteActive )
+    {
+        reason = "Voting has ended.\n";
+        return false;
+    }
+    if ( !WE_MapVote_Eligible( client ) )
+    {
+        reason = "You are not eligible to vote.\n";
+        return false;
+    }
+    return true;
+}
+
 int WE_MapVote_EligibleCount()
 {
     int count = 0;
@@ -453,7 +470,7 @@ void WE_MapVote_OnShutdown()
 void WE_MapVote_Register()
 {
     WE_UI_RegisterProvider( WE_MAPVOTE_PROVIDER, WE_UI_KIND_VOTE,
-        @WE_MapVote_Build, @WE_MapVote_Act );
+        @WE_MapVote_Build, @WE_MapVote_Act, @WE_MapVote_Authorize );
     WE_Cmds_Add( "we_vote", "", "Open the active map vote", false, @WE_Cmd_Vote );
     WE_Hooks_AddMatchStateFinishedBefore( @WE_MapVote_OnMatchStateFinished );
     WE_Hooks_AddMatchStateStartedAfter( @WE_MapVote_OnMatchStateStarted );
