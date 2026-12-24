@@ -1,5 +1,5 @@
 // Ban-list enforcement — kicks matching SteamIDs on join and periodically
-// refreshes the cached list so bans added by another server take effect.
+// checks connected clients against the in-memory list loaded at map start.
 // Records and migration live in store.as; console commands live in admin.
 
 void WE_BanList_CheckClient( Client @client )
@@ -20,12 +20,6 @@ void WE_BanList_Think()
 {
     if ( !WE_BanList_Enabled() )
         return;
-
-    if ( weBanListNextReload < levelTime )
-    {
-        WE_BanList_Reload();
-        weBanListNextReload = levelTime + WE_BANLIST_RELOAD_INTERVAL_MS;
-    }
 
     if ( weBanListCount == 0 )
         return;
@@ -52,10 +46,9 @@ void WE_BanList_OnScoreEvent( Client @client, const String &score_event, const S
 
 void WE_BanList_Init()
 {
-    if ( !WE_BanList_Enabled() )
-        return;
+    // Load the in-memory list at map start regardless of the feature toggle so
+    // enabling the feature later this map does not need to touch disk.
     WE_BanList_Reload();
-    weBanListNextReload = levelTime + WE_BANLIST_RELOAD_INTERVAL_MS;
 }
 
 void WE_BanList_Register()

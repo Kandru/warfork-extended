@@ -123,6 +123,7 @@ void WE_Theme_Load()
 {
     WE_Theme_ApplyDefaults();
 
+    WE_StoreReload( WE_THEME_PATH );
     String data = WE_StoreLoad( WE_THEME_PATH );
     if ( data.len() == 0 )
         return;

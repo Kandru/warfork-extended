@@ -98,6 +98,7 @@ void WE_Operators_Reload()
     WE_Operators_ClearManaged();
     weOperatorsManagedLoaded = true;
 
+    WE_StoreReload( WE_OPERATORS_PATH );
     String data = WE_StoreLoad( WE_OPERATORS_PATH );
     String line;
     uint pos = 0;

@@ -27,8 +27,23 @@ void WE_Init()
     WE_Store_Register();
 }
 
+// Preload fixed documents at map start. Discoverable player documents are
+// loaded by their owning feature inits (stats index/players at map start and
+// user profiles when a player joins).
+void WE_Preload_OnMapStart()
+{
+    WE_Store_ClearCache();
+    WE_Store_Preload( WE_THEME_PATH );
+    WE_Store_Preload( WE_AWARDS_PATH );
+    WE_Store_Preload( WE_OPERATORS_PATH );
+    WE_Store_Preload( WE_BANLIST_PATH );
+    WE_Store_Preload( WE_RECENT_DISCONNECTS_PATH );
+    WE_Store_Preload( WE_STATS_INDEX_PATH );
+}
+
 void WE_Init_After()
 {
+    WE_Preload_OnMapStart();
     WE_Cmds_RegisterEngine();
     WE_Users_Init();
     WE_Operators_Init();

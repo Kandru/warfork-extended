@@ -43,6 +43,16 @@ bool WE_UserLoad( const String &in steamid, String &out data )
     return true;
 }
 
+// Load a joining player's document once into the in-memory storage cache.
+// The cached document remains the source of truth for this map.
+void WE_UserEnsureLoaded( const String &in steamid )
+{
+    String path = WE_UserPath( steamid );
+    if ( path.len() == 0 )
+        return;
+    WE_Store_Preload( path );
+}
+
 String WE_UserGet( const String &in steamid, const String &in key )
 {
     String path = WE_UserPath( steamid );
@@ -142,6 +152,9 @@ void WE_UserStamp( Client @client, bool connected )
 
 void WE_UserTouchConnected( Client @client )
 {
+    if ( @client == null )
+        return;
+    WE_UserEnsureLoaded( WE_SteamId( client ) );
     WE_UserStamp( client, true );
 }
 
@@ -569,5 +582,15 @@ void WE_Users_OnShutdown()
 
 void WE_Users_Init()
 {
+    // Existing clients keep their user document cached across the map start.
+    for ( int i = 0; i < maxClients; i++ )
+    {
+        Client @client = @G_GetClient( i );
+        if ( @client == null )
+            continue;
+        String steamid = WE_SteamId( client );
+        if ( steamid.len() > 0 )
+            WE_UserEnsureLoaded( steamid );
+    }
     WE_RecentDisconnects_MergeConnected();
 }

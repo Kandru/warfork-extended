@@ -1514,6 +1514,7 @@ void WE_Awards_Load()
 {
     WE_Awards_ClearCatalog();
 
+    WE_StoreReload( WE_AWARDS_PATH );
     String data = WE_StoreLoad( WE_AWARDS_PATH );
     String line;
     uint pos = 0;

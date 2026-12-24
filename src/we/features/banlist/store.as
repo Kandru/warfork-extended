@@ -5,7 +5,6 @@ const int WE_MAX_BANS = 256;
 const String WE_BANLIST_PATH = "warfork-extended/banlist.txt";
 const String WE_BANLIST_LOCK = "banlist";
 const String WE_BANLIST_PREFIX = "ban_";
-const uint WE_BANLIST_RELOAD_INTERVAL_MS = 2000;
 
 String[] weBanListUnix( WE_MAX_BANS );
 String[] weBanListSteamId( WE_MAX_BANS );
@@ -15,7 +14,6 @@ String[] weBanListByUsername( WE_MAX_BANS );
 String[] weBanListBySteamId( WE_MAX_BANS );
 String[] weBanListReason( WE_MAX_BANS );
 int weBanListCount = 0;
-uint weBanListNextReload = 0;
 
 bool WE_BanList_Enabled()
 {

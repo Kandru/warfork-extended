@@ -208,8 +208,12 @@ data lives under `warfork-extended/`.
 | `warfork-extended/kv/` | A custom gametype writes a named document | Directory for public key-value documents. |
 | `warfork-extended/kv/<name>.txt` | A custom gametype calls `WE_KvFileSet` | Named key-value document for use by custom gametypes. |
 
-The optional notifier may truncate `report.txt`; do not treat it as archival
-storage if the notifier is running.
+All persistent documents are loaded once at map start into an in-memory cache,
+which is the source of truth for that map; player profile documents are loaded
+when the player joins. Changes update the cache immediately and dirty documents
+are flushed at map end (or immediately for critical operations). The optional
+notifier may truncate `report.txt`; do not treat it as archival storage if the
+notifier is running.
 
 ## Development and build
 

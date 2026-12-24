@@ -201,6 +201,29 @@ void test_player_data_api_prefix_validation_and_flush()
     WE_Test_EqualString( "disabled write had no effect", WE_GetPlayerDataBySteamId( steam, "score" ), "12" );
 }
 
+void test_store_preload_cache_reload_and_map_end_flush()
+{
+    String path = "warfork-extended/cache.txt";
+    WE_Fake_FSSeed( path, "a=1\n" );
+    WE_Store_Preload( path );
+    WE_Fake_FSSeed( path, "a=2\n" );
+    WE_Test_EqualString( "preloaded cache is source of truth", WE_StoreGet( path, "a" ), "1" );
+    WE_StoreReload( path );
+    WE_Test_EqualString( "explicit reload refreshes cache", WE_StoreGet( path, "a" ), "2" );
+
+    GT_InitGametype();
+    String dirty = "warfork-extended/map-end.txt";
+    WE_Fake_FSSeed( dirty, "keep=old\n" );
+    WE_StoreSet( dirty, "mapend", "new", "value" );
+    WE_Test_EqualString( "cached write visible immediately", WE_StoreGet( dirty, "new" ), "value" );
+    WE_Test_EqualString( "write queued in memory", WE_DocGet( WE_Fake_FSGet( dirty ), "new" ), "" );
+    GT_Shutdown();
+    WE_Test_EqualString( "queued write flushed on map end",
+        WE_DocGet( WE_Fake_FSGet( dirty ), "new" ), "value" );
+    WE_Test_EqualString( "unknown disk field preserved on map end",
+        WE_DocGet( WE_Fake_FSGet( dirty ), "keep" ), "old" );
+}
+
 void test_store_document_and_discard_pending()
 {
     String path = "warfork-extended/doc.txt";
