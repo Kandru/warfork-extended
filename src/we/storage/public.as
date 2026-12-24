@@ -32,12 +32,6 @@ String WE_KvFilePathScoped( const String &in name, int scope )
     return "";
 }
 
-// Compatibility entry point: the original KV API is the global namespace.
-String WE_KvFilePath( const String &in name )
-{
-    return WE_KvFilePathScoped( name, WE_KV_GLOBAL );
-}
-
 String WE_KvFileGetScoped( const String &in name, const String &in key, int scope )
 {
     if ( we_enabled.integer != 1 )
@@ -60,20 +54,9 @@ bool WE_KvFileSetScoped( const String &in name, const String &in key,
     if ( n.len() == 0 || path.len() == 0 )
         return false;
 
-    String lockName = ( scope == WE_KV_LOCAL ? "kvl_" : "kvg_" ) + n;
-    if ( !WE_StoreSet( path, lockName, key, value ) )
+    if ( !WE_StoreSet(path, key, value) )
         return false;
     return WE_StoreFlushPath( path );
-}
-
-String WE_KvFileGet( const String &in name, const String &in key )
-{
-    return WE_KvFileGetScoped( name, key, WE_KV_GLOBAL );
-}
-
-void WE_KvFileSet( const String &in name, const String &in key, const String &in value )
-{
-    WE_KvFileSetScoped( name, key, value, WE_KV_GLOBAL );
 }
 
 String WE_KvGlobalGet( const String &in name, const String &in key )

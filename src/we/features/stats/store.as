@@ -17,11 +17,6 @@ String WE_Stats_PlayerPath( const String &in steamid )
     return WE_StatsPrefix() + "players/" + steamid + ".txt";
 }
 
-String WE_Stats_PlayerLock( const String &in steamid )
-{
-    return "stats_" + steamid;
-}
-
 String WE_Stats_SummaryKey( const String &in mode, const String &in scope )
 {
     return "b" + mode.len() + "_" + mode + scope;
@@ -79,8 +74,7 @@ void WE_Stats_IndexEnsure( const String &in steamid, const String &in name )
     if ( known )
         return;
     weStatsIndexIds.insertLast( steamid );
-    WE_StoreSet( WE_StatsIndexPath(), WE_STATS_INDEX_LOCK, "p_" + steamid,
-        WE_SanitizeField( WE_StripColors( name ) ) );
+    WE_StoreSet(WE_StatsIndexPath(), "p_" + steamid, WE_SanitizeField( WE_StripColors( name ) ));
 }
 
 WE_StatsSummary@ WE_Stats_EnsureSummary( const String &in steamid, const String &in name,
@@ -238,8 +232,7 @@ void WE_Stats_SaveSummary( WE_StatsSummary @s )
     String path = WE_Stats_PlayerPath( s.steamid );
     if ( path.len() == 0 )
         return;
-    WE_StoreSet( path, WE_Stats_PlayerLock( s.steamid ),
-        WE_Stats_SummaryKey( s.mode, s.scope ), WE_Stats_EncodeSummary( s ) );
+    WE_StoreSet(path, WE_Stats_SummaryKey( s.mode, s.scope ), WE_Stats_EncodeSummary( s ));
 }
 
 void WE_Stats_AddHistory( const String &in steamid, WE_StatsHistory @h )
@@ -249,8 +242,7 @@ void WE_Stats_AddHistory( const String &in steamid, WE_StatsHistory @h )
     String path = WE_Stats_PlayerPath( steamid );
     if ( path.len() == 0 )
         return;
-    WE_StoreSet( path, WE_Stats_PlayerLock( steamid ), WE_Stats_HistoryKey( h.sessionId ),
-        WE_Stats_EncodeHistory( h ) );
+    WE_StoreSet(path, WE_Stats_HistoryKey( h.sessionId ), WE_Stats_EncodeHistory( h ));
 }
 
 bool WE_Stats_HistoryExpired( uint endUnix, uint now )
@@ -291,7 +283,7 @@ void WE_Stats_PruneHistory( const String &in steamid, uint now )
         {
             // No migration path yet: legacy/unreadable detail entries are
             // simply removed by the bounded cleanup pass.
-            WE_StoreDelete( path, WE_Stats_PlayerLock( steamid ), k );
+            WE_StoreDelete(path, k);
             continue;
         }
         keys.insertLast( k );
@@ -322,7 +314,7 @@ void WE_Stats_PruneHistory( const String &in steamid, uint now )
         if ( WE_Stats_HistoryExpired( stamps[i], now ) )
             remove = true;
         if ( remove )
-            WE_StoreDelete( path, WE_Stats_PlayerLock( steamid ), keys[i] );
+            WE_StoreDelete(path, keys[i]);
     }
 }
 
@@ -405,8 +397,7 @@ void WE_Stats_SaveRaceBest( WE_StatsRaceBest @r )
     String path = WE_Stats_PlayerPath( r.steamid );
     if ( path.len() == 0 )
         return;
-    WE_StoreSet( path, WE_Stats_PlayerLock( r.steamid ), WE_Stats_RaceBestKey( r.map ),
-        WE_Stats_EncodeRaceBest( r ) );
+    WE_StoreSet(path, WE_Stats_RaceBestKey( r.map ), WE_Stats_EncodeRaceBest( r ));
 }
 
 void WE_Stats_LoadHistory( const String &in steamid, array<WE_StatsHistory@> @outHistory )

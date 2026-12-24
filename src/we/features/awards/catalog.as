@@ -1534,5 +1534,5 @@ void WE_Awards_SeedIfMissing()
 {
     if ( WE_StoreExists( WE_AwardsPath() ) )
         return;
-    WE_StoreReplace( WE_AwardsPath(), "awards", WE_AWARDS_DEFAULT );
+    WE_StoreReplace(WE_AwardsPath(), WE_AWARDS_DEFAULT);
 }

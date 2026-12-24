@@ -33,8 +33,8 @@ void test_store_batches_all_files_under_one_lease()
     String b = "warfork-extended/batch-b.txt";
     WE_Fake_SetUnix( 300 );
     WE_Fake_FSSeed( WE_StorageLockPath(), "token=other\nacquired=300\nexpires=302\n" );
-    WE_StoreSet( a, "batch", "k", "a" );
-    WE_StoreSet( b, "batch", "k", "b" );
+    WE_StoreSet(a, "k", "a");
+    WE_StoreSet(b, "k", "b");
     WE_Test_Assert( "busy lock fails whole batch", !WE_StoreFlushAll() );
     WE_Test_Assert( "no file written while another lease is active", !WE_Fake_FSExists( a ) );
     WE_Test_Assert( "both documents remain queued", WE_Store_PendingHasPath( a )
@@ -50,17 +50,16 @@ void test_store_batches_all_files_under_one_lease()
 void test_store_queue_overlay_and_sanitization()
 {
     String path = "warfork-extended/unit.txt";
-    WE_Test_Assert( "queue set", WE_StoreSet( path, "unit", "alpha", " one,two\n" ) );
+    WE_Test_Assert( "queue set", WE_StoreSet(path, "alpha", " one,two\n") );
     WE_Test_EqualString( "overlay sanitizes field", WE_StoreGet( path, "alpha" ), " one two " );
     WE_Test_Assert( "pending path is visible", WE_StoreExists( path ) );
     WE_Test_Assert( "file is not written early", !WE_Fake_FSExists( path ) );
-    WE_Test_Assert( "invalid key rejected", !WE_StoreSet( path, "unit", "!!", "x" ) );
-    WE_Test_Assert( "empty key rejected", !WE_StoreSet( path, "unit", "", "x" ) );
-    WE_Test_Assert( "empty path rejected", !WE_StoreSet( "", "unit", "k", "v" ) );
-    WE_Test_Assert( "empty lock rejected", !WE_StoreSet( path, "", "k", "v" ) );
+    WE_Test_Assert( "invalid key rejected", !WE_StoreSet(path, "!!", "x") );
+    WE_Test_Assert( "empty key rejected", !WE_StoreSet(path, "", "x") );
+    WE_Test_Assert( "empty path rejected", !WE_StoreSet("", "k", "v") );
 
-    WE_StoreSet( path, "unit", "alpha", "two" );
-    WE_StoreSet( path, "unit", "beta", "x=y" );
+    WE_StoreSet(path, "alpha", "two");
+    WE_StoreSet(path, "beta", "x=y");
     WE_Test_EqualString( "coalesced pending value", WE_StoreGet( path, "alpha" ), "two" );
     WE_Test_Assert( "flush succeeds", WE_StoreFlushPath( path ) );
     WE_Test_EqualString( "flushed alpha", WE_DocGet( WE_Fake_FSGet( path ), "alpha" ), "two" );
@@ -72,29 +71,29 @@ void test_store_add_merges_against_latest_file()
 {
     String path = "warfork-extended/counter.txt";
     WE_Fake_FSSeed( path, "# keep\ncount=5\nother=keep\n" );
-    WE_Test_EqualInt( "add returns new value", WE_StoreAdd( path, "cnt", "count", 2 ), 7 );
-    WE_Test_EqualInt( "second add coalesces", WE_StoreAdd( path, "cnt", "count", 3 ), 10 );
+    WE_Test_EqualInt( "add returns new value", WE_StoreAdd(path, "count", 2), 7 );
+    WE_Test_EqualInt( "second add coalesces", WE_StoreAdd(path, "count", 3), 10 );
     WE_Test_EqualString( "overlay sees total", WE_StoreGet( path, "count" ), "10" );
     WE_Test_Assert( "flush", WE_StoreFlushPath( path ) );
     WE_Test_EqualString( "merged count", WE_DocGet( WE_Fake_FSGet( path ), "count" ), "10" );
     WE_Test_EqualString( "unknown key preserved", WE_DocGet( WE_Fake_FSGet( path ), "other" ), "keep" );
     WE_Test_Contains( "comment preserved", WE_Fake_FSGet( path ), "# keep\n" );
 
-    WE_Test_EqualInt( "negative add clamps to zero", WE_StoreAdd( path, "cnt", "count", -50 ), 0 );
+    WE_Test_EqualInt( "negative add clamps to zero", WE_StoreAdd(path, "count", -50), 0 );
     WE_Test_Assert( "flush delete", WE_StoreFlushPath( path ) );
     WE_Test_EqualString( "zero count removed", WE_DocGet( WE_Fake_FSGet( path ), "count" ), "" );
 
-    WE_Test_EqualInt( "add after deletion", WE_StoreAdd( path, "cnt", "count", 4 ), 4 );
+    WE_Test_EqualInt( "add after deletion", WE_StoreAdd(path, "count", 4), 4 );
     WE_Test_Assert( "flush recreate", WE_StoreFlushPath( path ) );
     WE_Test_EqualString( "recreated count", WE_DocGet( WE_Fake_FSGet( path ), "count" ), "4" );
 
-    WE_StoreSet( path, "cnt", "score", "8" );
-    WE_Test_EqualInt( "add after pending set", WE_StoreAdd( path, "cnt", "score", 2 ), 10 );
+    WE_StoreSet(path, "score", "8");
+    WE_Test_EqualInt( "add after pending set", WE_StoreAdd(path, "score", 2), 10 );
     WE_Test_Assert( "flush set-add", WE_StoreFlushPath( path ) );
     WE_Test_EqualString( "set-add committed", WE_DocGet( WE_Fake_FSGet( path ), "score" ), "10" );
 
-    WE_StoreDelete( path, "cnt", "score" );
-    WE_Test_EqualInt( "add after pending delete", WE_StoreAdd( path, "cnt", "score", 3 ), 3 );
+    WE_StoreDelete(path, "score");
+    WE_Test_EqualInt( "add after pending delete", WE_StoreAdd(path, "score", 3), 3 );
     WE_Test_Assert( "flush delete-add", WE_StoreFlushPath( path ) );
     WE_Test_EqualString( "delete-add committed", WE_DocGet( WE_Fake_FSGet( path ), "score" ), "3" );
 }
@@ -103,7 +102,7 @@ void test_store_write_failure_keeps_pending_for_retry()
 {
     String path = "warfork-extended/retry.txt";
     WE_Fake_FSSeed( path, "a=1\n" );
-    WE_StoreSet( path, "retry", "a", "2" );
+    WE_StoreSet(path, "a", "2");
     WE_Fake_FSFailWritesFor( path );
     WE_Test_Assert( "failed flush reports failure", !WE_StoreFlushPath( path ) );
     WE_Test_EqualString( "disk unchanged after failure", WE_DocGet( WE_Fake_FSGet( path ), "a" ), "1" );
@@ -120,16 +119,16 @@ void test_store_write_failure_keeps_pending_for_retry()
 void test_store_replace_and_append_roundtrips()
 {
     String path = "warfork-extended/replace.txt";
-    WE_StoreSet( path, "rep", "old", "queued" );
-    WE_Test_Assert( "replace flushes then writes", WE_StoreReplace( path, "rep", "fresh=1\n" ) );
+    WE_StoreSet(path, "old", "queued");
+    WE_Test_Assert( "replace flushes then writes", WE_StoreReplace( path, "fresh=1\n" ) );
     WE_Test_EqualString( "replace exact contents", WE_Fake_FSGet( path ), "fresh=1\n" );
     WE_Test_Assert( "pending consumed by replace", !WE_Store_PendingHasPath( path ) );
-    WE_Test_Assert( "append succeeds", WE_StoreAppend( path, "rep", "more=2\n" ) );
+    WE_Test_Assert( "append succeeds", WE_StoreAppend( path, "more=2\n" ) );
     WE_Test_EqualString( "append preserves existing", WE_Fake_FSGet( path ), "fresh=1\nmore=2\n" );
-    WE_Test_Assert( "append rejects empty content", !WE_StoreAppend( path, "rep", "" ) );
-    WE_Test_Assert( "replace rejects empty lock", !WE_StoreReplace( path, "", "x" ) );
+    WE_Test_Assert( "append rejects empty content", !WE_StoreAppend( path, "" ) );
+    WE_Test_Assert( "replace rejects empty path", !WE_StoreReplace( "", "x" ) );
     WE_Fake_FSFailWritesFor( path );
-    WE_Test_Assert( "failed append reports false", !WE_StoreAppend( path, "rep", "x=1\n" ) );
+    WE_Test_Assert( "failed append reports false", !WE_StoreAppend( path, "x=1\n" ) );
     WE_Test_EqualString( "failed append leaves file", WE_Fake_FSGet( path ), "fresh=1\nmore=2\n" );
 }
 
@@ -138,20 +137,21 @@ void test_named_kv_documents()
     WE_Test_EqualString( "kv filename strips txt", WE_KvFileName( "clan-stats.TXT" ), "clan-stats" );
     WE_Test_EqualString( "kv filename rejects traversal", WE_KvFileName( "../evil" ), "" );
     WE_Test_EqualString( "kv filename rejects empty", WE_KvFileName( "" ), "" );
-    WE_Test_EqualString( "kv filepath", WE_KvFilePath( "stats.txt" ), WE_GlobalPath( "kv/stats.txt" ) );
-    WE_Test_EqualString( "kv filepath invalid", WE_KvFilePath( "a/b" ), "" );
+    WE_Test_EqualString( "kv filepath", WE_KvFilePathScoped( "stats.txt", WE_KV_GLOBAL ), WE_GlobalPath( "kv/stats.txt" ) );
+    WE_Test_EqualString( "kv filepath invalid", WE_KvFilePathScoped( "a/b", WE_KV_GLOBAL ), "" );
 
-    WE_KvFileSet( "stats", "wins", "4" );
-    WE_Test_EqualString( "kv immediate get", WE_KvFileGet( "stats.txt", "wins" ), "4" );
+    WE_KvGlobalSet( "stats", "wins", "4" );
+    WE_Test_EqualString( "kv immediate get", WE_KvGlobalGet( "stats.txt", "wins" ), "4" );
     WE_Test_EqualString( "kv file flushed", WE_DocGet( WE_Fake_FSGet( WE_GlobalPath( "kv/stats.txt" ) ), "wins" ), "4" );
-    WE_Test_EqualString( "kv missing key", WE_KvFileGet( "stats", "nope" ), "" );
-    WE_KvFileSet( "../bad", "wins", "9" );
-    WE_Test_EqualString( "kv invalid name ignored", WE_KvFileGet( "stats", "wins" ), "4" );
+    WE_Test_EqualString( "kv missing key", WE_KvGlobalGet( "stats", "nope" ), "" );
+    WE_KvGlobalSet( "../bad", "wins", "9" );
+    WE_Test_EqualString( "kv invalid name ignored", WE_KvGlobalGet( "stats", "wins" ), "4" );
 
     we_enabled.integer = 0;
-    WE_Test_EqualString( "kv disabled read", WE_KvFileGet( "stats", "wins" ), "" );
-    WE_KvFileSet( "stats", "wins", "5" );
-    WE_Test_EqualString( "kv disabled write ignored", WE_KvFileGet( "stats", "wins" ), "" );
+    WE_Test_EqualString( "kv disabled read", WE_KvGlobalGet( "stats", "wins" ), "" );
+    WE_KvGlobalSet( "stats", "wins", "5" );
+    WE_Test_Assert( "kv disabled write rejected", !WE_KvGlobalSet( "stats", "wins", "5" ) );
+    WE_Test_EqualString( "kv disabled write had no effect", WE_KvGlobalGet( "stats", "wins" ), "" );
 }
 
 void test_player_data_api_prefix_validation_and_flush()
@@ -198,7 +198,7 @@ void test_store_preload_cache_reload_and_map_end_flush()
     GT_InitGametype();
     String dirty = "warfork-extended/map-end.txt";
     WE_Fake_FSSeed( dirty, "keep=old\n" );
-    WE_StoreSet( dirty, "mapend", "new", "value" );
+    WE_StoreSet(dirty, "new", "value");
     WE_Test_EqualString( "cached write visible immediately", WE_StoreGet( dirty, "new" ), "value" );
     WE_Test_EqualString( "write queued in memory", WE_DocGet( WE_Fake_FSGet( dirty ), "new" ), "" );
     GT_Shutdown();
@@ -211,7 +211,7 @@ void test_store_preload_cache_reload_and_map_end_flush()
 void test_store_document_and_discard_pending()
 {
     String path = "warfork-extended/doc.txt";
-    WE_Test_Assert( "set document", WE_StoreSetDocument( path, "doc", "# ignore\na=1\nbroken\nb=2\n" ) );
+    WE_Test_Assert( "set document", WE_StoreSetDocument(path, "# ignore\na=1\nbroken\nb=2\n") );
     WE_Test_EqualString( "doc a", WE_StoreGet( path, "a" ), "1" );
     WE_Test_EqualString( "doc b", WE_StoreGet( path, "b" ), "2" );
     WE_Test_Assert( "pending exists", WE_Store_PendingHasPath( path ) );

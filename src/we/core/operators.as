@@ -4,7 +4,6 @@
 
 String WE_OperatorsGlobalPath() { return WE_GlobalPath( "admins.txt" ); }
 String WE_OperatorsLocalPath() { return WE_LocalPath( "admins.txt" ); }
-const String WE_OPERATORS_LOCK = "admins";
 const String WE_OPERATORS_KEY_PREFIX = "admin_";
 const int WE_MAX_MANAGED_OPERATORS = 256;
 
@@ -315,7 +314,7 @@ int WE_Operators_AddManagedScoped( const String &in steamid, const String &in na
     fields[2] = WE_UnixTimestamp();
     String key = WE_OPERATORS_KEY_PREFIX + steamid;
     String path = isGlobal ? WE_OperatorsGlobalPath() : WE_OperatorsLocalPath();
-    if ( !WE_StoreSet( path, WE_OPERATORS_LOCK, key, WE_Record_Join( fields ) ) )
+    if ( !WE_StoreSet(path, key, WE_Record_Join( fields )) )
         return WE_OPERATORS_ADD_FAILED;
     if ( !WE_StoreFlushPath( path ) )
     {
@@ -345,7 +344,7 @@ bool WE_Operators_RemoveManagedScoped( const String &in steamid, bool isGlobal )
 
     String key = WE_OPERATORS_KEY_PREFIX + steamid;
     String path = isGlobal ? WE_OperatorsGlobalPath() : WE_OperatorsLocalPath();
-    if ( !WE_StoreDelete( path, WE_OPERATORS_LOCK, key ) )
+    if ( !WE_StoreDelete(path, key) )
         return false;
     if ( !WE_StoreFlushPath( path ) )
     {

@@ -110,7 +110,7 @@ bool WE_Report_Add( Client @actor, Client @target, const String &in reason )
         + ", " + reason
         + "\n";
 
-    if ( !WE_StoreAppend( WE_ReportPath(), "report", line ) )
+    if ( !WE_StoreAppend(WE_ReportPath(), line) )
         return false;
 
     WE_Report_MarkCooldown( actor );

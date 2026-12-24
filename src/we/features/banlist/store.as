@@ -3,7 +3,6 @@
 
 const int WE_MAX_BANS = 256;
 String WE_BanListPath() { return WE_GlobalPath( "banlist.txt" ); }
-const String WE_BANLIST_LOCK = "banlist";
 const String WE_BANLIST_PREFIX = "ban_";
 
 String[] weBanListUnix( WE_MAX_BANS );
@@ -142,7 +141,7 @@ int WE_BanList_AddSteam( Client @actor, const String &in steamid,
 
     String key = WE_BANLIST_PREFIX + steamid;
     int index = weBanListCount - 1;
-    if ( !WE_StoreSet( WE_BanListPath(), WE_BANLIST_LOCK, key, WE_BanList_EncodeRecord( index ) ) )
+    if ( !WE_StoreSet(WE_BanListPath(), key, WE_BanList_EncodeRecord( index )) )
         return WE_BANLIST_ADD_FAILED;
     if ( !WE_StoreFlushPath( WE_BanListPath() ) )
     {
@@ -169,7 +168,7 @@ bool WE_BanList_RemoveIndex( int index )
         return false;
     String steamid = weBanListSteamId[index];
     String key = WE_BANLIST_PREFIX + steamid;
-    if ( !WE_StoreDelete( WE_BanListPath(), WE_BANLIST_LOCK, key ) )
+    if ( !WE_StoreDelete(WE_BanListPath(), key) )
         return false;
     if ( !WE_StoreFlushPath( WE_BanListPath() ) )
     {

@@ -6,7 +6,6 @@
 const int WE_MAX_RECENT_DISCONNECTS = 25;
 const int WE_RECENT_WORK_MAX = 128;
 String WE_RecentDisconnectsPath() { return WE_LocalPath( "recent_disconnects.txt" ); }
-const String WE_RECENT_DISCONNECTS_LOCK = "recent_disconnects";
 const String WE_RECENT_KEY_PREFIX = "recent_";
 
 String[] weRecentIds( WE_RECENT_WORK_MAX );
@@ -66,7 +65,7 @@ bool WE_UserSet( const String &in steamid, const String &in key, const String &i
     String path = WE_UserPath( steamid );
     if ( path.len() == 0 )
         return false;
-    return WE_StoreSet( path, "user_" + steamid, key, value );
+    return WE_StoreSet(path, key, value);
 }
 
 bool WE_UserDelete( const String &in steamid, const String &in key )
@@ -74,7 +73,7 @@ bool WE_UserDelete( const String &in steamid, const String &in key )
     String path = WE_UserPath( steamid );
     if ( path.len() == 0 )
         return false;
-    return WE_StoreDelete( path, "user_" + steamid, key );
+    return WE_StoreDelete(path, key);
 }
 
 int WE_UserAdd( const String &in steamid, const String &in key, int delta )
@@ -82,7 +81,7 @@ int WE_UserAdd( const String &in steamid, const String &in key, int delta )
     String path = WE_UserPath( steamid );
     if ( path.len() == 0 )
         return 0;
-    return WE_StoreAdd( path, "user_" + steamid, key, delta );
+    return WE_StoreAdd(path, key, delta);
 }
 
 uint WE_UserLeaveUnixFromData( const String &in data )
@@ -135,17 +134,17 @@ void WE_UserStamp( Client @client, bool connected )
 
     String snapshot;
     WE_SnapshotUserInfo( client, snapshot );
-    WE_StoreSetDocument( path, lockName, snapshot );
-    WE_StoreDelete( path, lockName, "password" );
+    WE_StoreSetDocument(path, snapshot);
+    WE_StoreDelete(path, "password");
     if ( connected )
     {
-        WE_StoreSet( path, lockName, "last_connected", WE_HumanTimeNow() );
-        WE_StoreSet( path, lockName, "last_connected_unix", WE_UnixTimestamp() );
+        WE_StoreSet(path, "last_connected", WE_HumanTimeNow());
+        WE_StoreSet(path, "last_connected_unix", WE_UnixTimestamp());
     }
     else
     {
-        WE_StoreSet( path, lockName, "last_disconnected", WE_HumanTimeNow() );
-        WE_StoreSet( path, lockName, "last_disconnected_unix", WE_UnixTimestamp() );
+        WE_StoreSet(path, "last_disconnected", WE_HumanTimeNow());
+        WE_StoreSet(path, "last_disconnected_unix", WE_UnixTimestamp());
         WE_StoreFlushPath( path );
     }
 }
@@ -298,15 +297,14 @@ bool WE_RecentDisconnects_MergeAddBuffer( bool stampedNow )
             }
         }
         if ( !retained )
-            WE_StoreDelete( WE_RecentDisconnectsPath(), WE_RECENT_DISCONNECTS_LOCK, key );
+            WE_StoreDelete(WE_RecentDisconnectsPath(), key);
     }
 
     for ( int i = 0; i < keep; i++ )
     {
         if ( weRecentIds[i].len() == 0 )
             continue;
-        WE_StoreSet( WE_RecentDisconnectsPath(), WE_RECENT_DISCONNECTS_LOCK,
-            WE_RECENT_KEY_PREFIX + weRecentIds[i], "" + weRecentUnix[i] );
+        WE_StoreSet(WE_RecentDisconnectsPath(), WE_RECENT_KEY_PREFIX + weRecentIds[i], "" + weRecentUnix[i]);
     }
     return WE_StoreFlushPath( WE_RecentDisconnectsPath() );
 }

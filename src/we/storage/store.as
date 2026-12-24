@@ -2,13 +2,12 @@
 //
 // Documents are loaded once into an in-memory cache and become the running
 // source of truth for this map. Writes update the cached document immediately,
-// are coalesced per key, and are flushed as one locked merge/write per file.
+// are coalesced per key, and all dirty documents are committed in one locked batch.
 // Flushes happen at map end (shutdown), for critical operations, and on
 // explicit reloads. Merging only changed keys preserves unknown fields and
 // concurrent changes made by another server.
 
 const int WE_STORE_MAX_PENDING = 1024;
-const int WE_STORE_MAX_FLUSH_PATHS = 64;
 const int WE_STORE_OP_SET = 0;
 const int WE_STORE_OP_DELETE = 1;
 const int WE_STORE_OP_ADD = 2;
@@ -18,15 +17,11 @@ String[] weStoreDocData;
 int[] weStoreBuckets;
 
 String[] weStorePath( WE_STORE_MAX_PENDING );
-String[] weStoreLock( WE_STORE_MAX_PENDING );
 String[] weStoreKey( WE_STORE_MAX_PENDING );
 String[] weStoreValue( WE_STORE_MAX_PENDING );
 int[] weStoreOp( WE_STORE_MAX_PENDING );
 int[] weStoreDelta( WE_STORE_MAX_PENDING );
 int weStorePendingCount = 0;
-
-String[] weStoreFlushPaths( WE_STORE_MAX_FLUSH_PATHS );
-int weStoreFlushPathCount = 0;
 
 uint WE_Store_HashPath( const String &in path )
 {
@@ -229,7 +224,6 @@ void WE_Store_RemovePendingPath( const String &in path )
         if ( write != i )
         {
             weStorePath[write] = weStorePath[i];
-            weStoreLock[write] = weStoreLock[i];
             weStoreKey[write] = weStoreKey[i];
             weStoreValue[write] = weStoreValue[i];
             weStoreOp[write] = weStoreOp[i];
@@ -242,7 +236,6 @@ void WE_Store_RemovePendingPath( const String &in path )
     for ( int i = weStorePendingCount; i < oldCount; i++ )
     {
         weStorePath[i] = "";
-        weStoreLock[i] = "";
         weStoreKey[i] = "";
         weStoreValue[i] = "";
         weStoreOp[i] = WE_STORE_OP_SET;
@@ -354,17 +347,16 @@ void WE_Store_ApplyQueuedOp( const String &in path, const String &in key,
     }
 }
 
-bool WE_StoreQueue( const String &in path, const String &in lockName,
-    const String &in key, const String &in value, int op, int delta )
+bool WE_StoreQueue( const String &in path, const String &in key,
+    const String &in value, int op, int delta )
 {
-    if ( path.len() == 0 || lockName.len() == 0 || key.len() == 0 )
+    if ( path.len() == 0 || key.len() == 0 )
         return false;
 
     for ( int i = 0; i < weStorePendingCount; i++ )
     {
         if ( weStorePath[i] != path || weStoreKey[i] != key )
             continue;
-        weStoreLock[i] = lockName;
         if ( op == WE_STORE_OP_ADD && weStoreOp[i] == WE_STORE_OP_ADD )
             weStoreDelta[i] += delta;
         else if ( op == WE_STORE_OP_ADD && weStoreOp[i] == WE_STORE_OP_SET )
@@ -414,7 +406,6 @@ bool WE_StoreQueue( const String &in path, const String &in lockName,
 
     int slot = weStorePendingCount;
     weStorePath[slot] = path;
-    weStoreLock[slot] = lockName;
     weStoreKey[slot] = key;
     weStoreValue[slot] = value;
     weStoreOp[slot] = op;
@@ -424,29 +415,27 @@ bool WE_StoreQueue( const String &in path, const String &in lockName,
     return true;
 }
 
-bool WE_StoreSet( const String &in path, const String &in lockName,
-    const String &in key, const String &in value )
+bool WE_StoreSet( const String &in path, const String &in key,
+    const String &in value )
 {
     String k = WE_SanitizeKey( key );
     if ( k.len() == 0 )
         return false;
-    return WE_StoreQueue( path, lockName, k, WE_SanitizeField( value ),
+    return WE_StoreQueue( path, k, WE_SanitizeField( value ),
         WE_STORE_OP_SET, 0 );
 }
 
-bool WE_StoreDelete( const String &in path, const String &in lockName,
-    const String &in key )
+bool WE_StoreDelete( const String &in path, const String &in key )
 {
     String k = WE_SanitizeKey( key );
     if ( k.len() == 0 )
         return false;
-    return WE_StoreQueue( path, lockName, k, "", WE_STORE_OP_DELETE, 0 );
+    return WE_StoreQueue( path, k, "", WE_STORE_OP_DELETE, 0 );
 }
 
 // Commit-time numeric addition: concurrent writers add to the latest value
 // rather than overwriting a count read in another process.
-int WE_StoreAdd( const String &in path, const String &in lockName,
-    const String &in key, int delta )
+int WE_StoreAdd( const String &in path, const String &in key, int delta )
 {
     String k = WE_SanitizeKey( key );
     if ( k.len() == 0 )
@@ -455,14 +444,13 @@ int WE_StoreAdd( const String &in path, const String &in lockName,
     int value = ( current.len() > 0 && current.isNumerical() ) ? current.toInt() : 0;
     if ( value < 0 )
         value = 0;
-    if ( !WE_StoreQueue( path, lockName, k, "", WE_STORE_OP_ADD, delta ) )
+    if ( !WE_StoreQueue( path, k, "", WE_STORE_OP_ADD, delta ) )
         return value;
     value += delta;
     return value < 0 ? 0 : value;
 }
 
-bool WE_StoreSetDocument( const String &in path, const String &in lockName,
-    const String &in document )
+bool WE_StoreSetDocument( const String &in path, const String &in document )
 {
     bool ok = true;
     String line;
@@ -475,7 +463,7 @@ bool WE_StoreSetDocument( const String &in path, const String &in lockName,
         String v;
         if ( !WE_SplitKeyValue( line, k, v ) )
             continue;
-        if ( !WE_StoreSet( path, lockName, k, v ) )
+        if ( !WE_StoreSet(path, k, v) )
             ok = false;
     }
     return ok;
@@ -493,7 +481,6 @@ bool WE_StoreDiscardPending( const String &in path, const String &in key )
         for ( int j = i; j < weStorePendingCount - 1; j++ )
         {
             weStorePath[j] = weStorePath[j + 1];
-            weStoreLock[j] = weStoreLock[j + 1];
             weStoreKey[j] = weStoreKey[j + 1];
             weStoreValue[j] = weStoreValue[j + 1];
             weStoreOp[j] = weStoreOp[j + 1];
@@ -501,7 +488,6 @@ bool WE_StoreDiscardPending( const String &in path, const String &in key )
         }
         weStorePendingCount--;
         weStorePath[weStorePendingCount] = "";
-        weStoreLock[weStorePendingCount] = "";
         weStoreKey[weStorePendingCount] = "";
         weStoreValue[weStorePendingCount] = "";
         weStoreOp[weStorePendingCount] = WE_STORE_OP_SET;
@@ -537,12 +523,11 @@ String WE_StoreGet( const String &in path, const String &in key )
     return WE_DocGet( WE_StoreLoad( path ), k );
 }
 
-// Whole-document replacement is reserved for seeding and one-time migrations.
+// Whole-document replacement is reserved for seeding and explicit owner edits.
 // Pending changes for the same document are consumed only if the write works.
-bool WE_StoreReplace( const String &in path, const String &in lockName,
-    const String &in content )
+bool WE_StoreReplace( const String &in path, const String &in content )
 {
-    if ( path.len() == 0 || lockName.len() == 0 )
+    if ( path.len() == 0 )
         return false;
     if ( !WE_Lock_Acquire() )
         return false;
@@ -556,10 +541,9 @@ bool WE_StoreReplace( const String &in path, const String &in lockName,
     return ok;
 }
 
-bool WE_StoreAppend( const String &in path, const String &in lockName,
-    const String &in content )
+bool WE_StoreAppend( const String &in path, const String &in content )
 {
-    if ( path.len() == 0 || lockName.len() == 0 || content.len() == 0 )
+    if ( path.len() == 0 || content.len() == 0 )
         return false;
     if ( !WE_Lock_Acquire() )
         return false;

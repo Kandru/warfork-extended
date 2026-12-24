@@ -6,7 +6,6 @@
 
 const String WE_GLOBAL_ROOT = "global/";
 const String WE_SERVERS_ROOT = "servers/";
-const String WE_STORAGE_ROOT = ".storage/";
 const int WE_SERVER_ID_MAX = 40;
 
 Cvar we_server_id( "we_server_id", "", 0 );
@@ -134,11 +133,6 @@ String WE_LocalPath( const String &in relative )
 {
     WE_Layout_Ensure();
     return WE_ROOT + WE_SERVERS_ROOT + weServerId + "/" + relative;
-}
-
-String WE_StoragePath( const String &in relative )
-{
-    return WE_ROOT + WE_STORAGE_ROOT + relative;
 }
 
 // One host-wide lock covers every persisted document, including local files.

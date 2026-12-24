@@ -1,7 +1,6 @@
 // Console theme — role → S_COLOR_* via warfork-extended/theme.txt
 
 String WE_ThemePath() { return WE_GlobalPath( "theme.txt" ); }
-const String WE_THEME_LOCK = "theme";
 
 const String WE_THEME_DEFAULT =
     "# warfork-extended console theme (color names, not ^ codes)\n"
@@ -116,7 +115,7 @@ void WE_Theme_SeedIfMissing()
 {
     if ( WE_StoreExists( WE_ThemePath() ) )
         return;
-    WE_StoreReplace( WE_ThemePath(), WE_THEME_LOCK, WE_THEME_DEFAULT );
+    WE_StoreReplace(WE_ThemePath(), WE_THEME_DEFAULT);
 }
 
 void WE_Theme_Load()
@@ -149,7 +148,7 @@ void WE_Theme_Load()
 
     if ( !found )
     {
-        WE_StoreReplace( WE_ThemePath(), WE_THEME_LOCK, WE_THEME_DEFAULT );
+        WE_StoreReplace(WE_ThemePath(), WE_THEME_DEFAULT);
         WE_Theme_ApplyDefaults();
     }
 }
