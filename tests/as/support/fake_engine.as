@@ -308,6 +308,7 @@ bool ML_FilenameExists( const String &in name )
 String[] weFakePrint;
 String[] weFakeCommands;
 String[] weFakeMessages;
+String[] weFakeDeliveries;
 String[] weFakeRegisteredCommands;
 
 int WE_Fake_LastCommandCount() { return int( weFakeCommands.length() ); }
@@ -336,11 +337,28 @@ void WE_Fake_RecordCommand( const String &in command )
 void WE_Fake_RecordMessage( int clientNum, const String &in message )
 {
     weFakeMessages.insertLast( "[" + clientNum + "] " + message );
+    weFakeDeliveries.insertLast( "[" + clientNum + "] " + message );
+}
+String WE_Fake_DeliveriesFor( int clientNum )
+{
+    String prefix = "[" + clientNum + "] ";
+    String result = "";
+    for ( uint i = 0; i < weFakeDeliveries.length(); i++ )
+    {
+        String line = weFakeDeliveries[i];
+        if ( line.len() < prefix.len()
+            || line.substr( 0, prefix.len() ) != prefix )
+            continue;
+        result += line.substr( prefix.len() ) + "\n";
+    }
+    return result;
 }
 void G_Print( const String &in message ) { weFakePrint.insertLast( message ); }
 void G_PrintMsg( Entity @ent, const String &in message )
 {
     weFakeMessages.insertLast( message );
+    if ( @ent != null && @ent.client != null )
+        weFakeDeliveries.insertLast( "[" + ent.client.playerNum + "] " + message );
 }
 void G_CmdExecute( const String &in command ) { WE_Fake_RecordCommand( command ); }
 void G_RegisterCommand( const String &in command ) { weFakeRegisteredCommands.insertLast( command ); }
