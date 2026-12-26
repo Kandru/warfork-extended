@@ -33,7 +33,7 @@ disabled independently, and disabling a feature does not delete its stored data.
 | Scoreboard clan tags | Applies an operator clan tag and hides a configured reserved clan tag for non-operators. | `we_feature_clan` (`0`) |
 | Nickname moderation | Warns players who repeatedly change their name in-game, then bans and kicks them. | `we_feature_nickban` (`0`) |
 | Console theme | Assigns colors to roles such as accents, errors, warnings, and success messages. | `theme.txt` |
-| Localization | Server-wide English and German (informal Du) messages, command help, and menus. Unsupported language values fall back to English. | `we_language` (`en`) |
+| Localization | Server-wide English and German (informal Du) default plus per-user language overrides through `we_settings` for messages, command help, and menus sent to that user. Unsupported values fall back to English. | `we_language` (`en`) |
 | Custom gametype API | Player-data accessors and named key-value documents that custom gametypes can use through the public API. | Available with `we_enabled` (`1`) |
 
 Feature toggles control runtime behavior only; server files and saved player
@@ -62,6 +62,7 @@ permissions.
 | `we_awardGive <userid> <award_id>` | Operator | Grant a catalog award. |
 | `we_awardRemove <userid> <award_id>` | Operator | Remove one count of a catalog award. |
 | `we_admin` | Operator | Open the server-driven operator menu. Nested screens have Back navigation; the menu manages active bans (newest first), lists owners, lets operators use Manage admins to add or remove local UI-managed admins and owners additionally manage global admins, controls Warfork's native bot count/difficulty/personality/dummy settings (including respawning bots), and shows every `we_*` setting with runtime editing for toggles/numeric values. |
+| `we_settings` | Everyone | Open your personal settings menu. Choose English, Deutsch, or inherit the server default (`we_language`). The choice applies immediately to messages, command help, and menus sent to you, including your share of server-wide announcements. |
 | `we_vote` | Everyone | Open the active end-of-match map vote. |
 
 Most player-targeted commands accept a player slot/userid or a unique,
@@ -156,12 +157,16 @@ set g_gametype "we_bomb"
   paginated output.
 - `we_debug` (`0`) enables extra wrapper debug prints in debug builds;
   production builds do not include those prints.
-- `we_language` (`en`) selects the server-wide language for player/operator
-  messages, command help, and menus. Supported values are `en` (English) and
-  `de` (German, informal Du). Unsupported or empty values fall back to `en`;
-  missing German entries fall back to English. Changes apply immediately and
-  are also available in the `we_admin` Settings screen. See
-  [`docs/i18n.md`](docs/i18n.md) for the translation guide.
+- `we_language` (`en`) selects the **server-wide default** language for
+  player/operator messages, command help, and menus. Supported values are `en`
+  (English) and `de` (German, informal Du). Unsupported or empty values fall
+  back to `en`; missing German entries fall back to English. Changes apply
+  immediately and are also available in the `we_admin` Settings screen.
+  Individual players can override the default for themselves through
+  `we_settings`; the personal choice is stored in their profile as
+  `ui_language` and also applies to their share of broadcasts. Clearing the
+  override inherits the current server default again. See
+  [`docs/i18n.md`](docs/i18n.md) for the translation and localization guide.
 
 The full annotated settings reference is
 [`configs/warfork-extended.cfg.example`](configs/warfork-extended.cfg.example).
@@ -219,7 +224,7 @@ explicit, stable ID if either value can change.
 | `warfork-extended/global/theme.txt` | First initialization if missing; edited by server owners | Shared console color roles. |
 | `warfork-extended/global/kv/<name>.txt` | A gamemode calls `WE_KvGlobalSet` | Public key-value document shared by all servers. |
 | `warfork-extended/servers/<server-id>/` | Local data is first written | Documents owned by one server. |
-| `warfork-extended/servers/<server-id>/users/<SteamID>.txt` | A player joins or changes userinfo, or custom data is written | Profile snapshot, connection stamps, award progress, and `cust_*` fields. |
+| `warfork-extended/servers/<server-id>/users/<SteamID>.txt` | A player joins or changes userinfo, changes a personal setting, or custom data is written | Profile snapshot, connection stamps, award progress, personal settings (`ui_language`), and `cust_*` fields. |
 | `warfork-extended/servers/<server-id>/stats/` | The first eligible statistics session is recorded | Per-server player and race statistics. |
 | `warfork-extended/servers/<server-id>/stats/index.txt` | The first player is added to statistics | Index of known SteamIDs and display names. |
 | `warfork-extended/servers/<server-id>/stats/players/<SteamID>.txt` | A player's session finishes | Summaries, recent-session history, and race bests. |
