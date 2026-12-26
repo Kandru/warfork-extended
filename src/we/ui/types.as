@@ -23,6 +23,16 @@ const int WE_UI_TRANS_DONE = 0;
 const int WE_UI_TRANS_REDRAW = 1;
 const int WE_UI_TRANS_GO = 2;
 
+String WE_UI_PageTitle( const String &in base, int total, int page, int pages )
+{
+    if ( total < 0 )
+        total = 0;
+    String title = base + " (" + total + ( total == 1 ? " entry" : " entries" );
+    if ( pages > 1 )
+        title += ", page " + page + "/" + pages;
+    return title + ")";
+}
+
 class WE_UI_Screen
 {
     String title;

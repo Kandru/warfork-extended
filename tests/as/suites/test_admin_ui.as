@@ -114,7 +114,7 @@ void test_admin_ui_back_navigation_and_player_labels()
 
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "players" ), "open players" );
     String players = WE_Fake_LastCommand();
-    WE_Test_Contains( "players page title", players, "mecu \"Players 1/2\"" );
+    WE_Test_Contains( "players page title", players, "mecu \"Players (8 entries, page 1/2)\"" );
     WE_Test_Contains( "player ordinal and clan label", players, "\"#2 [kandru] Kalle\"" );
     WE_Test_Contains( "player no-clan label", players, "\"#3 Bob\"" );
     WE_Test_Contains( "players own label", players, "\"#1 Op\"" );
@@ -124,7 +124,7 @@ void test_admin_ui_back_navigation_and_player_labels()
 
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "players", "next" ), "next page" );
     String playersPage2 = WE_Fake_LastCommand();
-    WE_Test_Contains( "second players page", playersPage2, "mecu \"Players 2/2\"" );
+    WE_Test_Contains( "second players page", playersPage2, "mecu \"Players (8 entries, page 2/2)\"" );
     WE_Test_Contains( "global ordinal continues", playersPage2, "\"#8 P7\"" );
     WE_Test_Contains( "second page has previous", playersPage2, "\"Previous page\"" );
 
@@ -132,10 +132,10 @@ void test_admin_ui_back_navigation_and_player_labels()
     WE_Test_Contains( "player details opened", WE_Fake_LastCommand(), "mecu \"P7\"" );
     WE_Test_Contains( "player details has back", WE_Fake_LastCommand(), "\"Back\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "back" ), "back to players" );
-    WE_Test_Contains( "player back restores page", WE_Fake_LastCommand(), "mecu \"Players 2/2\"" );
+    WE_Test_Contains( "player back restores page", WE_Fake_LastCommand(), "mecu \"Players (8 entries, page 2/2)\"" );
 
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "players", "prev" ), "previous page" );
-    WE_Test_Contains( "back on first players page", WE_Fake_LastCommand(), "mecu \"Players 1/2\"" );
+    WE_Test_Contains( "back on first players page", WE_Fake_LastCommand(), "mecu \"Players (8 entries, page 1/2)\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindPickBySteam( session, "76561198000010001" ),
         "pick target" );
     WE_Test_Contains( "target details show clan label", WE_Fake_LastCommand(), "mecu \"[kandru] Kalle\"" );
@@ -144,7 +144,7 @@ void test_admin_ui_back_navigation_and_player_labels()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "giveweapon", "back" ), "back to player" );
     WE_Test_Contains( "nested back returns to player", WE_Fake_LastCommand(), "mecu \"[kandru] Kalle\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "back" ), "back to first page" );
-    WE_Test_Contains( "nested back preserves origin page", WE_Fake_LastCommand(), "mecu \"Players 1/2\"" );
+    WE_Test_Contains( "nested back preserves origin page", WE_Fake_LastCommand(), "mecu \"Players (8 entries, page 1/2)\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "players", "back" ), "back to root" );
     WE_Test_Contains( "players back returns to root", WE_Fake_LastCommand(), "mecu \"Admin\"" );
 }
@@ -174,7 +174,7 @@ void test_admin_ui_bans_active_sorted_format_and_confirm()
     WE_UI_Session@ session = @WE_UI_SessionGet( op, false );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "bans" ), "open bans" );
     String bans = WE_Fake_LastCommand();
-    WE_Test_Contains( "ban page count uses active count", bans, "mecu \"Bans 1/2\"" );
+    WE_Test_Contains( "ban page count uses active count", bans, "mecu \"Bans (8 entries, page 1/2)\"" );
     WE_Test_NotContains( "ban page count not array size", bans, "Bans 1/32" );
     String newestLabel = WE_FormatUnixDate( 1709164800 ) + " - [kandru] Kalle";
     String olderLabel = WE_FormatUnixDate( 1700000000 ) + " - Bob";
@@ -187,9 +187,9 @@ void test_admin_ui_bans_active_sorted_format_and_confirm()
     WE_Test_Contains( "bans have back", bans, "\"Back\"" );
 
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bans", "next" ), "ban page 2" );
-    WE_Test_Contains( "second ban page", WE_Fake_LastCommand(), "mecu \"Bans 2/2\"" );
+    WE_Test_Contains( "second ban page", WE_Fake_LastCommand(), "mecu \"Bans (8 entries, page 2/2)\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bans", "prev" ), "ban page 1" );
-    WE_Test_Contains( "back to first ban page", WE_Fake_LastCommand(), "mecu \"Bans 1/2\"" );
+    WE_Test_Contains( "back to first ban page", WE_Fake_LastCommand(), "mecu \"Bans (8 entries, page 1/2)\"" );
 
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bans", "unban " + newest ),
         "open unban confirm" );
@@ -199,7 +199,7 @@ void test_admin_ui_bans_active_sorted_format_and_confirm()
     WE_Test_Contains( "unban cancel button", confirm, "\"Cancel\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmunban", "confirmunbanCancel" ),
         "cancel unban" );
-    WE_Test_Contains( "cancel returns to bans", WE_Fake_LastCommand(), "mecu \"Bans 1/2\"" );
+    WE_Test_Contains( "cancel returns to bans", WE_Fake_LastCommand(), "mecu \"Bans (8 entries, page 1/2)\"" );
     WE_Test_Contains( "cancel leaves ban stored", WE_Fake_FSGet( WE_BanListPath() ), "ban_" + newest + "=" );
 
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bans", "unban " + newest ),
@@ -211,7 +211,7 @@ void test_admin_ui_bans_active_sorted_format_and_confirm()
         staleConfirmId = "" + confirmToken.id;
     AdminUITest_ClickToken( op, @confirmToken, "confirm unban" );
     WE_Test_Contains( "unban done message", WE_Fake_Messages(), WE_MSG_UNBAN_DONE );
-    WE_Test_Contains( "unban refreshes count", WE_Fake_LastCommand(), "mecu \"Bans 1/1\"" );
+    WE_Test_Contains( "unban refreshes count", WE_Fake_LastCommand(), "mecu \"Bans (7 entries)\"" );
     WE_Test_NotContains( "unban removed record", WE_Fake_FSGet( WE_BanListPath() ), "ban_" + newest + "=" );
     String nextNewestLabel = WE_FormatUnixDate( 1690000800 ) + " - P8";
     WE_Test_Contains( "next newest becomes first row", WE_Fake_LastCommand(), "\"" + nextNewestLabel + "\"" );
@@ -247,14 +247,14 @@ void test_admin_ui_admin_grant_persist_and_remove()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "owners" ),
         "open owners" );
     String owners = WE_Fake_LastCommand();
-    WE_Test_Contains( "owners page title", owners, "mecu \"Owner 1/1\"" );
+    WE_Test_Contains( "owners page title", owners, "mecu \"Owner (2 entries)\"" );
     WE_Test_Contains( "owners lists owner label", owners, "\"[Owner] Op\"" );
     WE_Test_Contains( "owners lists cvar owner", owners, "\"[Owner] " + configured + "\"" );
     WE_Test_NotContains( "owners never use engine label", owners, "[Engine]" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "owners", "ownerRefresh" ),
         "click owner row" );
     WE_Test_Contains( "owner row redraws owners page", WE_Fake_LastCommand(),
-        "mecu \"Owner 1/1\"" );
+        "mecu \"Owner (2 entries)\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "owners", "back" ),
         "back from owners" );
     WE_Test_Contains( "owners back returns admins", WE_Fake_LastCommand(), "mecu \"Admins\"" );
@@ -262,7 +262,7 @@ void test_admin_ui_admin_grant_persist_and_remove()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "manageadmins" ),
         "open manage admins" );
     String manage = WE_Fake_LastCommand();
-    WE_Test_Contains( "manage admins title", manage, "mecu \"Manage admins 1/1\"" );
+    WE_Test_Contains( "manage admins title", manage, "mecu \"Manage admins (2 entries)\"" );
     WE_Test_Contains( "manage admins has add action", manage, "\"Add admin\"" );
     WE_Test_Contains( "manage admins lists configured operator", manage, "[Owner] " + configured );
     WE_Test_Contains( "manage admins lists owner operator", manage, "[Owner] Op" );
@@ -272,7 +272,7 @@ void test_admin_ui_admin_grant_persist_and_remove()
         AdminUITest_FindByPrefix( session, "manageadmins", "addadminMenu " ),
         "open add admin" );
     String addList = WE_Fake_LastCommand();
-    WE_Test_Contains( "add admin list title", addList, "mecu \"Add admin 1/1\"" );
+    WE_Test_Contains( "add admin list title", addList, "mecu \"Add admin (2 entries)\"" );
     WE_Test_Contains( "add admin list includes owner", addList, "\"#1 Op\"" );
     WE_Test_Contains( "add admin list labels target", addList, "\"#2 [kandru] Kalle\"" );
     WE_Test_Contains( "add admin list has back", addList, "\"Back\"" );
@@ -291,7 +291,7 @@ void test_admin_ui_admin_grant_persist_and_remove()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmaddadmin", "addadminCancel" ),
         "cancel add admin" );
     WE_Test_Contains( "add admin cancel returns candidate list", WE_Fake_LastCommand(),
-        "mecu \"Add admin 1/1\"" );
+        "mecu \"Add admin (2 entries)\"" );
 
     AdminUITest_ClickToken( op,
         AdminUITest_FindByPrefixContaining( session, "addadmin", "addadmin ", targetId ),
@@ -306,7 +306,7 @@ void test_admin_ui_admin_grant_persist_and_remove()
     WE_Test_Assert( "target becomes operator", WE_IsOperator( target ) );
     WE_Test_Assert( "target applies operator flag", target.isOperator );
     String grantedScreen = WE_Fake_LastCommand();
-    WE_Test_Contains( "grant returns manage admins", grantedScreen, "mecu \"Manage admins 1/1\"" );
+    WE_Test_Contains( "grant returns manage admins", grantedScreen, "mecu \"Manage admins (3 entries)\"" );
     WE_Test_Contains( "manage screen shows local label", grantedScreen, "[local] [kandru] Kalle" );
 
     WE_Operators_Reload();
@@ -320,7 +320,7 @@ void test_admin_ui_admin_grant_persist_and_remove()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmremoveadmin", "removeadminCancel" ),
         "cancel remove admin" );
     WE_Test_Contains( "remove admin cancel returns manage list", WE_Fake_LastCommand(),
-        "mecu \"Manage admins 1/1\"" );
+        "mecu \"Manage admins (3 entries)\"" );
 
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "manageadmins", "admin l " + targetId ),
         "reopen remove admin" );
@@ -346,7 +346,7 @@ void test_admin_ui_settings_reflect_all_and_edit_runtime()
     WE_Test_Contains( "root lists settings", root, "\"Settings\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "settings" ), "open settings" );
     String settings = WE_Fake_LastCommand();
-    WE_Test_Contains( "settings page title", settings, "mecu \"Settings 1/5\"" );
+    WE_Test_Contains( "settings page title", settings, "mecu \"Settings (29 entries, page 1/5)\"" );
     WE_Test_Contains( "settings shows master switch", settings, "\"Framework enabled: On\"" );
     WE_Test_Contains( "settings shows debug", settings, "\"Debug prints: Off\"" );
     WE_Test_Contains( "settings shows page size", settings, "\"Page size: 10\"" );
@@ -386,7 +386,7 @@ void test_admin_ui_settings_reflect_all_and_edit_runtime()
         "settings page 2" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "next" ),
         "settings page 3" );
-    WE_Test_Contains( "settings page 3 title", WE_Fake_LastCommand(), "mecu \"Settings 3/5\"" );
+    WE_Test_Contains( "settings page 3 title", WE_Fake_LastCommand(), "mecu \"Settings (29 entries, page 3/5)\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "setting 18" ),
         "open clan tag setting" );
     WE_Test_Contains( "text detail shows cleaned value", WE_Fake_LastCommand(),
@@ -399,7 +399,7 @@ void test_admin_ui_settings_reflect_all_and_edit_runtime()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "setting", "back" ),
         "back from text setting" );
     WE_Test_Contains( "detail back preserves settings page", WE_Fake_LastCommand(),
-        "mecu \"Settings 3/5\"" );
+        "mecu \"Settings (29 entries, page 3/5)\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "back" ),
         "back from settings" );
     WE_Test_NotContains( "disabled ban list hidden on root", WE_Fake_LastCommand(), "Banned players" );
@@ -433,7 +433,7 @@ void test_admin_ui_admin_readonly_self_guard_and_storage_failures()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admininfo", "back" ),
         "back from admin info" );
     WE_Test_Contains( "admin info back returns to manage admins", WE_Fake_LastCommand(),
-        "mecu \"Manage admins 1/1\"" );
+        "mecu \"Manage admins (2 entries)\"" );
 
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "manageadmins", "admin l " + opid ),
         "open self removal" );
@@ -516,7 +516,7 @@ void test_admin_ui_manage_admins_owner_global_and_local_scope()
     AdminUITest_ClickToken( owner, AdminUITest_FindByAction( session, "admins", "manageadmins" ),
         "open manage admins for owner flow" );
     String manage = WE_Fake_LastCommand();
-    WE_Test_Contains( "manage admins title owner flow", manage, "mecu \"Manage admins 1/1\"" );
+    WE_Test_Contains( "manage admins title owner flow", manage, "mecu \"Manage admins (4 entries)\"" );
     WE_Test_Contains( "manage admins local label", manage, "[local] LocalAdmin" );
     WE_Test_Contains( "manage admins owner label", manage, "[Owner] Cfg" );
     WE_Test_Contains( "manage admins owner label", manage, "[Owner] Owner" );
@@ -559,7 +559,7 @@ void test_admin_ui_manage_admins_owner_global_and_local_scope()
     AdminUITest_ClickToken( owner, AdminUITest_FindByAction( session, "admininfo", "back" ),
         "back from owner info" );
     WE_Test_Contains( "owner info back returns manage admins", WE_Fake_LastCommand(),
-        "mecu \"Manage admins 1/1\"" );
+        "mecu \"Manage admins (5 entries)\"" );
 
     AdminUITest_ClickToken( owner, AdminUITest_FindByAction( session, "manageadmins", "admin g " + globalId ),
         "open global removal" );
@@ -623,11 +623,11 @@ void test_admin_ui_manage_admins_pagination_preserves_origin()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admins", "manageadmins" ),
         "open manage admins for paging" );
     WE_Test_Contains( "manage admins full page count", WE_Fake_LastCommand(),
-        "mecu \"Manage admins 1/2\"" );
+        "mecu \"Manage admins (9 entries, page 1/2)\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "manageadmins", "next" ),
         "next manage admins page" );
     WE_Test_Contains( "manage admins second page", WE_Fake_LastCommand(),
-        "mecu \"Manage admins 2/2\"" );
+        "mecu \"Manage admins (9 entries, page 2/2)\"" );
 
     AdminUITest_ClickToken( op,
         AdminUITest_FindByPrefix( session, "manageadmins", "addadminMenu " ),
@@ -635,7 +635,7 @@ void test_admin_ui_manage_admins_pagination_preserves_origin()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "addadmin", "back" ),
         "back from add admin" );
     WE_Test_Contains( "add admin back preserves manage page", WE_Fake_LastCommand(),
-        "mecu \"Manage admins 2/2\"" );
+        "mecu \"Manage admins (9 entries, page 2/2)\"" );
 
     AdminUITest_ClickToken( op,
         AdminUITest_FindByAction( session, "manageadmins", "admin o 76561198000032000" ),
@@ -643,7 +643,7 @@ void test_admin_ui_manage_admins_pagination_preserves_origin()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admininfo", "back" ),
         "back from owner info page two" );
     WE_Test_Contains( "owner info back preserves manage page", WE_Fake_LastCommand(),
-        "mecu \"Manage admins 2/2\"" );
+        "mecu \"Manage admins (9 entries, page 2/2)\"" );
 
     AdminUITest_ClickToken( op,
         AdminUITest_FindByAction( session, "manageadmins", "admin l 76561198000031008" ),
@@ -652,7 +652,7 @@ void test_admin_ui_manage_admins_pagination_preserves_origin()
         AdminUITest_FindByAction( session, "confirmremoveadmin", "removeadminCancel" ),
         "cancel removal from page two" );
     WE_Test_Contains( "removal cancel preserves manage page", WE_Fake_LastCommand(),
-        "mecu \"Manage admins 2/2\"" );
+        "mecu \"Manage admins (9 entries, page 2/2)\"" );
 }
 
 void test_admin_grants_global_and_local_scopes()
@@ -741,7 +741,7 @@ void test_admin_ui_bots_controls_and_pickers()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "personalityMenu" ),
         "open personality" );
     String personality = WE_Fake_LastCommand();
-    WE_Test_Contains( "personality page title", personality, "mecu \"Bot personality 1/2\"" );
+    WE_Test_Contains( "personality page title", personality, "mecu \"Bot personality (14 entries, page 1/2)\"" );
     WE_Test_Contains( "personality marks random", personality, "\"Random (current)\"" );
     WE_Test_Contains( "personality first page includes JoeB", personality, "\"JoeB\"" );
     WE_Test_Contains( "personality first page pager", personality, "\"Next page\"" );
@@ -753,7 +753,7 @@ void test_admin_ui_bots_controls_and_pickers()
         WE_MSG_BOTS_PERSONALITY_PREFIX + "Rock" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "botpersonality", "next" ),
         "personality page 2" );
-    WE_Test_Contains( "personality second page", WE_Fake_LastCommand(), "mecu \"Bot personality 2/2\"" );
+    WE_Test_Contains( "personality second page", WE_Fake_LastCommand(), "mecu \"Bot personality (14 entries, page 2/2)\"" );
     WE_Test_Contains( "personality last choice", WE_Fake_LastCommand(), "\"boom\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "botpersonality", "botpersonality 13" ),
         "select boom" );

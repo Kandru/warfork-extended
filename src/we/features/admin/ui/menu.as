@@ -118,7 +118,7 @@ int WE_AdminUI_BeginPage( int total, int page, int pageSize, const String &in ti
     if ( pages < 1 )
         pages = 1;
     page = WE_AdminUI_ClampPage( page, pages );
-    screen.title = title + " " + page + "/" + pages;
+    screen.title = WE_UI_PageTitle( title, total, page, pages );
     start = ( page - 1 ) * pageSize;
     end = start + pageSize;
     if ( end > total )

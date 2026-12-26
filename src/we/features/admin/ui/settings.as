@@ -172,7 +172,7 @@ bool WE_AdminSettings_BuildList( int page, WE_UI_Screen @screen )
         page = 1;
     if ( page > pages )
         page = pages;
-    screen.title = "Settings " + page + "/" + pages;
+    screen.title = WE_UI_PageTitle( "Settings", weAdminSettingCount, page, pages );
 
     int start = ( page - 1 ) * WE_ADMIN_SETTINGS_PAGE_SIZE;
     int end = start + WE_ADMIN_SETTINGS_PAGE_SIZE;
