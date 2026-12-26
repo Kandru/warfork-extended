@@ -101,7 +101,7 @@ bool WE_UI_IsPureMecuCommand( const String &in raw )
     return !quoted;
 }
 
-int WE_UI_OpenProviderEx( Client @client, const String &in providerId, const String &in node,
+int WE_UI_OpenProviderExInner( Client @client, const String &in providerId, const String &in node,
     const String &in params, int page, bool explainDenied )
 {
     if ( @client == null )
@@ -130,6 +130,17 @@ int WE_UI_OpenProviderEx( Client @client, const String &in providerId, const Str
     if ( !WE_UI_ProviderAuthorized( provider, client, node, params, "", false ) )
         return 0;
     return WE_UI_SendScreen( client, provider, node, params, page, screen );
+}
+
+int WE_UI_OpenProviderEx( Client @client, const String &in providerId, const String &in node,
+    const String &in params, int page, bool explainDenied )
+{
+    if ( @client == null )
+        return 0;
+    int previous = WE_I18n_EnterClient( client );
+    int result = WE_UI_OpenProviderExInner( client, providerId, node, params, page, explainDenied );
+    WE_I18n_Leave( previous );
+    return result;
 }
 
 int WE_UI_OpenProvider( Client @client, const String &in providerId, const String &in node,
@@ -171,7 +182,7 @@ void WE_UI_ActionExpired( Client @client, const String &in detail )
     WE_Print( client, WE_T( WE_I18N_UI_ACTION_EXPIRED ) + "\n" );
 }
 
-bool WE_UI_Cmd_Action( Client @client, const String &argsString, int argc )
+bool WE_UI_Cmd_ActionInner( Client @client, const String &argsString, int argc )
 {
     if ( @client == null )
         return true;
@@ -254,6 +265,16 @@ bool WE_UI_Cmd_Action( Client @client, const String &argsString, int argc )
             token.page, true );
     }
     return true;
+}
+
+bool WE_UI_Cmd_Action( Client @client, const String &argsString, int argc )
+{
+    if ( @client == null )
+        return true;
+    int previous = WE_I18n_EnterClient( client );
+    bool handled = WE_UI_Cmd_ActionInner( client, argsString, argc );
+    WE_I18n_Leave( previous );
+    return handled;
 }
 
 void WE_UI_OnScoreEvent( Client @client, const String &score_event, const String &args )

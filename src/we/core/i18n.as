@@ -376,7 +376,12 @@ enum WE_I18nKey
     WE_I18N_STATS_PERIOD = 366,
     WE_I18N_STATS_PERIOD_RANGE = 367,
     WE_I18N_STATS_AMMO = 368,
-    WE_I18N_COUNT = 369
+    WE_I18N_CMD_SETTINGS_DESC = 369,
+    WE_I18N_SETTINGS_TITLE = 370,
+    WE_I18N_SETTINGS_UPDATED = 371,
+    WE_I18N_SETTINGS_DEFAULT_LANGUAGE = 372,
+    WE_I18N_SETTINGS_USE_DEFAULT = 373,
+    WE_I18N_COUNT = 374
 };
 
 String[] weI18nEn;
@@ -774,14 +779,84 @@ void WE_I18n_Init()
     WE_I18n_Add( WE_I18N_STATS_PERIOD, "Period {0}", "Zeitraum {0}" );
     WE_I18n_Add( WE_I18N_STATS_PERIOD_RANGE, "{0} to {1} ({2}d)", "{0} bis {1} ({2}d)" );
     WE_I18n_Add( WE_I18N_STATS_AMMO, "Ammo {0}", "Munition {0}" );
+    WE_I18n_Add( WE_I18N_CMD_SETTINGS_DESC, "Open your personal settings", "Persönliche Einstellungen öffnen" );
+    WE_I18n_Add( WE_I18N_SETTINGS_TITLE, "Settings", "Einstellungen" );
+    WE_I18n_Add( WE_I18N_SETTINGS_UPDATED, "Language saved.", "Sprache gespeichert." );
+    WE_I18n_Add( WE_I18N_SETTINGS_DEFAULT_LANGUAGE, "Server default ({0})", "Serverstandard ({0})" );
+    WE_I18n_Add( WE_I18N_SETTINGS_USE_DEFAULT, "Use server default", "Serverstandard verwenden" );
+}
+
+const int WE_I18N_ACTIVE_DEFAULT = -1;
+int weI18nActiveLanguage = WE_I18N_ACTIVE_DEFAULT;
+
+int WE_I18n_ParseLanguage( const String &in value )
+{
+    String lang = value.getToken( 0 ).tolower();
+    if ( lang == "de" )
+        return 1;
+    if ( lang == "en" )
+        return 0;
+    return WE_I18N_ACTIVE_DEFAULT;
+}
+
+int WE_I18n_ServerLanguage()
+{
+    int language = WE_I18n_ParseLanguage( we_language.string );
+    if ( language < 0 )
+        return 0;
+    return language;
 }
 
 int WE_I18n_Language()
 {
-    String lang = we_language.string.getToken( 0 ).tolower();
-    if ( lang == "de" )
+    if ( weI18nActiveLanguage >= 0 )
+        return weI18nActiveLanguage;
+    return WE_I18n_ServerLanguage();
+}
+
+int WE_I18n_ClientPreference( Client @client )
+{
+    if ( @client == null )
+        return WE_I18N_ACTIVE_DEFAULT;
+    String preference = WE_Settings_GetLanguage( client );
+    if ( preference == "de" )
         return 1;
-    return 0;
+    if ( preference == "en" )
+        return 0;
+    return WE_I18N_ACTIVE_DEFAULT;
+}
+
+int WE_I18n_ClientLanguage( Client @client )
+{
+    int preference = WE_I18n_ClientPreference( client );
+    if ( preference >= 0 )
+        return preference;
+    return WE_I18n_ServerLanguage();
+}
+
+int WE_I18n_ActiveLanguage()
+{
+    return weI18nActiveLanguage;
+}
+
+int WE_I18n_EnterClient( Client @client )
+{
+    int previous = weI18nActiveLanguage;
+    weI18nActiveLanguage = WE_I18n_ClientPreference( client );
+    return previous;
+}
+
+void WE_I18n_RefreshClient( Client @client )
+{
+    weI18nActiveLanguage = WE_I18n_ClientPreference( client );
+}
+
+void WE_I18n_Leave( int previous )
+{
+    if ( previous == 0 || previous == 1 )
+        weI18nActiveLanguage = previous;
+    else
+        weI18nActiveLanguage = WE_I18N_ACTIVE_DEFAULT;
 }
 
 String WE_I18n_Template( WE_I18nKey key )
@@ -923,4 +998,68 @@ String WE_T( WE_I18nKey key, const String &in a0, const String &in a1, const Str
 String WE_T( WE_I18nKey key, const String &in a0, const String &in a1, const String &in a2, const String &in a3, const String &in a4, const String &in a5, const String &in a6, const String &in a7, const String &in a8, const String &in a9, const String &in a10, const String &in a11 )
 {
     return WE_I18n_Format( WE_I18n_Template( key ), a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, 12 );
+}
+
+// Deferred recipient-localized message: the catalog lookup happens when the
+// message is resolved under a recipient's active language context.
+class WE_LocalizedText
+{
+    WE_I18nKey key;
+    String[] args;
+
+    WE_LocalizedText( WE_I18nKey key )
+    {
+        this.key = key;
+        this.args.resize( 0 );
+    }
+
+    WE_LocalizedText( WE_I18nKey key, const String &in a0 )
+    {
+        this.key = key;
+        this.args.resize( 0 );
+        this.args.insertLast( a0 );
+    }
+
+    WE_LocalizedText( WE_I18nKey key, const String &in a0, const String &in a1 )
+    {
+        this.key = key;
+        this.args.resize( 0 );
+        this.args.insertLast( a0 );
+        this.args.insertLast( a1 );
+    }
+
+    WE_LocalizedText( WE_I18nKey key, const String &in a0, const String &in a1,
+        const String &in a2 )
+    {
+        this.key = key;
+        this.args.resize( 0 );
+        this.args.insertLast( a0 );
+        this.args.insertLast( a1 );
+        this.args.insertLast( a2 );
+    }
+
+    void Add( const String &in value )
+    {
+        if ( this.args.length() < 12 )
+            this.args.insertLast( value );
+    }
+
+    String ArgAt( int index )
+    {
+        if ( index < 0 || index >= int( this.args.length() ) )
+            return "";
+        return this.args[index];
+    }
+
+    String Resolve()
+    {
+        int index = int( this.key );
+        if ( index < 0 || index >= int( WE_I18N_COUNT ) )
+            return "";
+        return WE_I18n_Format( WE_I18n_Template( this.key ),
+            ArgAt( 0 ), ArgAt( 1 ), ArgAt( 2 ), ArgAt( 3 ),
+            ArgAt( 4 ), ArgAt( 5 ), ArgAt( 6 ), ArgAt( 7 ),
+            ArgAt( 8 ), ArgAt( 9 ), ArgAt( 10 ), ArgAt( 11 ),
+            int( this.args.length() ) );
+    }
 }

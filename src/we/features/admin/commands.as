@@ -82,8 +82,8 @@ bool WE_Cmd_Ban_ApplySteam( Client @client, const String &in steamid, const Stri
     Client @online = @WE_FindClientBySteamId( steamid );
     if ( @online != null )
     {
-        WE_Print( online, WE_Theme_Color( "error" )
-            + WE_T( WE_I18N_BAN_NOTIFY, S_COLOR_WHITE + reason ) + "\n" );
+        WE_LocalizedText notify( WE_I18N_BAN_NOTIFY, S_COLOR_WHITE + reason );
+        WE_Localized_Print( online, WE_Theme_Color( "error" ), notify, "\n" );
         WE_KickClient( online, reason );
     }
 
@@ -118,8 +118,8 @@ bool WE_Cmd_Ban_ApplyClient( Client @client, Client @target, const String &in re
         return true;
     }
 
-    WE_Print( target, WE_Theme_Color( "error" )
-            + WE_T( WE_I18N_BAN_NOTIFY, S_COLOR_WHITE + reason ) + "\n" );
+    WE_LocalizedText notify( WE_I18N_BAN_NOTIFY, S_COLOR_WHITE + reason );
+    WE_Localized_Print( target, WE_Theme_Color( "error" ), notify, "\n" );
     WE_KickClient( target, reason );
     WE_Print( client, WE_Theme_Color( "success" )
             + WE_T( WE_I18N_BAN_DONE ) + "\n" );
@@ -334,8 +334,8 @@ bool WE_Cmd_Respawn( Client @client, const String &argsString, int argc )
         return true;
     }
 
-    WE_Print( target, WE_Theme_Color( "warn" )
-        + WE_T( WE_I18N_RESPAWN_NOTIFY ) + "\n" );
+    WE_LocalizedText notify( WE_I18N_RESPAWN_NOTIFY );
+    WE_Localized_Print( target, WE_Theme_Color( "warn" ), notify, "\n" );
     WE_Print( client, WE_Theme_Color( "success" )
         + WE_T( WE_I18N_RESPAWN_DONE ) + "\n" );
     return true;
@@ -386,8 +386,8 @@ bool WE_Cmd_ChangeTeam( Client @client, const String &argsString, int argc )
     if ( result != WE_CHANGETEAM_OK )
         return true;
 
-    WE_Print( target, WE_Theme_Color( "warn" )
-        + WE_T( WE_I18N_CHANGETEAM_NOTIFY ) + "\n" );
+    WE_LocalizedText notify( WE_I18N_CHANGETEAM_NOTIFY );
+    WE_Localized_Print( target, WE_Theme_Color( "warn" ), notify, "\n" );
     WE_Print( client, WE_Theme_Color( "success" )
         + WE_T( WE_I18N_CHANGETEAM_DONE ) + "\n" );
     return true;

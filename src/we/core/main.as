@@ -9,6 +9,7 @@ void WE_Init()
     WE_CoreCmds_Register();
     WE_UI_Init();
     WE_Users_Register();
+    WE_Settings_Register();
     WE_Operators_Register();
     WE_BanList_Register();
     WE_Awards_Register();
@@ -23,6 +24,7 @@ void WE_Init()
     WE_Startmap_Register();
     WE_Admin_Register();
     WE_AdminUI_Register();
+    WE_SettingsUI_Register();
     WE_MapVote_Register();
     WE_UI_Register();
     // Last, so shutdown stamps disconnect data before the final storage flush.

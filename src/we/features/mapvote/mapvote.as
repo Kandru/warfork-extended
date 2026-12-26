@@ -151,10 +151,12 @@ int WE_MapVote_EligibleCount()
     return count;
 }
 
-void WE_MapVote_Announce( const String &in text )
+void WE_MapVote_Announce( WE_LocalizedText @text )
 {
-    WE_PrintMsg( null, S_COLOR_ORANGE + WE_T( WE_I18N_MAPVOTE_PREFIX )
-        + S_COLOR_WHITE + text + "\n" );
+    if ( @text == null )
+        return;
+    WE_Localized_ChatAllPrefixed( null, S_COLOR_ORANGE, WE_I18N_MAPVOTE_PREFIX,
+        S_COLOR_WHITE, text, "\n" );
 }
 
 void WE_MapVote_RemoveBallot( const String &in voter )
@@ -227,12 +229,13 @@ bool WE_MapVote_Start()
     weMapVoteBallots.resize( 0 );
     weMapVoteEndsAt = levelTime + uint( WE_MapVote_TimeSeconds() * 1000 );
     int lockMode = we_mapvote_strict.integer == 1 ? WE_UI_LOCK_STRICT : WE_UI_LOCK_NORMAL;
-    if ( !WE_UI_PolicyAcquire( WE_MAPVOTE_PROVIDER, lockMode,
-        WE_T( WE_I18N_MAPVOTE_IN_PROGRESS ) ) )
+    if ( !WE_UI_PolicyAcquireKey( WE_MAPVOTE_PROVIDER, lockMode,
+        WE_I18N_MAPVOTE_IN_PROGRESS ) )
         return false;
     weMapVoteActive = true;
-    WE_MapVote_Announce( WE_T( WE_I18N_MAPVOTE_ANNOUNCE_START,
-        "" + WE_MapVote_TimeSeconds() ) );
+    WE_LocalizedText startMsg( WE_I18N_MAPVOTE_ANNOUNCE_START,
+        "" + WE_MapVote_TimeSeconds() );
+    WE_MapVote_Announce( startMsg );
 
     for ( int i = 0; i < maxClients; i++ )
         WE_MapVote_Offer( @G_GetClient( i ) );
@@ -263,15 +266,17 @@ void WE_MapVote_Finish()
 
     if ( winner < 0 || total == 0 )
     {
-        WE_MapVote_Announce( WE_T( WE_I18N_MAPVOTE_NO_VOTES ) );
+        WE_LocalizedText noVotes( WE_I18N_MAPVOTE_NO_VOTES );
+        WE_MapVote_Announce( noVotes );
         weMapVotePendingMap = "";
         return;
     }
 
     String mapName = weMapVoteMaps[winner];
     weMapVotePendingMap = mapName;
-    WE_MapVote_Announce( WE_T( WE_I18N_MAPVOTE_WINNER, mapName,
-        "" + bestCount, "" + total ) );
+    WE_LocalizedText winnerMsg( WE_I18N_MAPVOTE_WINNER, mapName,
+        "" + bestCount, "" + total );
+    WE_MapVote_Announce( winnerMsg );
 }
 
 bool WE_MapVote_Build( Client @client, const String &in node, const String &in params, int page, WE_UI_Screen @screen )
@@ -340,12 +345,9 @@ void WE_MapVote_Act( Client @client, const String &in node, const String &in par
     ballot.name = WE_ClientDisplayName( client );
 
     String count = "" + WE_MapVote_CountFor( idx );
-    if ( changed )
-        WE_MapVote_Announce( WE_T( WE_I18N_MAPVOTE_CHANGED, ballot.name,
-            weMapVoteMaps[idx], count ) );
-    else
-        WE_MapVote_Announce( WE_T( WE_I18N_MAPVOTE_VOTED, ballot.name,
-            weMapVoteMaps[idx], count ) );
+    WE_LocalizedText voteMsg( changed ? WE_I18N_MAPVOTE_CHANGED
+        : WE_I18N_MAPVOTE_VOTED, ballot.name, weMapVoteMaps[idx], count );
+    WE_MapVote_Announce( voteMsg );
     transition.Redraw();
 }
 
@@ -391,7 +393,10 @@ void WE_MapVote_OnMatchStateStarted()
     if ( state != MATCH_STATE_POSTMATCH )
     {
         if ( weMapVoteActive )
-            WE_MapVote_Announce( WE_T( WE_I18N_MAPVOTE_CANCELLED_STATE ) );
+        {
+            WE_LocalizedText cancelled( WE_I18N_MAPVOTE_CANCELLED_STATE );
+            WE_MapVote_Announce( cancelled );
+        }
         WE_MapVote_Clear();
     }
 }
@@ -400,7 +405,8 @@ void WE_MapVote_OnThink()
 {
     if ( weMapVoteActive && !WE_MapVote_FeatureOn() )
     {
-        WE_MapVote_Announce( WE_T( WE_I18N_MAPVOTE_CANCELLED_DISABLED ) );
+        WE_LocalizedText cancelled( WE_I18N_MAPVOTE_CANCELLED_DISABLED );
+        WE_MapVote_Announce( cancelled );
         WE_MapVote_Clear();
         return;
     }

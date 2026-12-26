@@ -52,10 +52,9 @@ String WE_UI_ClientIdentity( Client @client )
     return "slot:" + client.playerNum + ":" + client.name;
 }
 
-// Scope helper for per-user providers (for example future player settings):
-// actions whose target identity is carried in server-owned params/actions can
-// require that it matches the caller. This is not a substitute for each
-// provider's own authorization callback.
+// Scope helper for per-user providers whose actions carry a target identity in
+// server-owned params/actions: require that it matches the caller. This is not
+// a substitute for each provider's own authorization callback.
 bool WE_UI_ClientOwnsIdentity( Client @client, const String &in identity )
 {
     if ( @client == null || identity.len() == 0 )

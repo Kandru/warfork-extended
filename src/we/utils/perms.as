@@ -37,7 +37,9 @@ void WE_KickClient( Client @client, const String &in reason )
     if ( @client == null )
         return;
     if ( reason.len() > 0 )
-        WE_Print( client, WE_Theme_Color( "error" )
-            + WE_T( WE_I18N_KICK_NOTIFY, S_COLOR_WHITE + reason ) + "\n" );
+    {
+        WE_LocalizedText notify( WE_I18N_KICK_NOTIFY, S_COLOR_WHITE + reason );
+        WE_Localized_Print( client, WE_Theme_Color( "error" ), notify, "\n" );
+    }
     WE_ExecServer( "kick " + client.playerNum + "\n" );
 }

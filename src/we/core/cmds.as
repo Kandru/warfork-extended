@@ -93,9 +93,15 @@ bool WE_Cmds_Dispatch( Client @client, const String &cmdString, const String &ar
             continue;
         if ( @weCmdHandlers[i] == null )
             return true;
+
+        int previous = WE_I18n_EnterClient( client );
+        bool handled = false;
         if ( weCmdOperatorOnly[i] && !WE_RequireOperator( client ) )
-            return true;
-        return weCmdHandlers[i]( client, argsString, argc );
+            handled = true;
+        else
+            handled = weCmdHandlers[i]( client, argsString, argc );
+        WE_I18n_Leave( previous );
+        return handled;
     }
     return false;
 }

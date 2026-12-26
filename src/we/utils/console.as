@@ -5,6 +5,86 @@ const int WE_REPLY_MAX_ROWS = 96;
 const int WE_REPLY_MAX_CELLS = 768; // 8 * 96
 const int WE_ITEM_TAG_MAX = 64;
 
+// Resolve a localized message in a recipient's language without permanently
+// changing the caller's active language context.
+String WE_Localized_ResolveFor( Client @client, WE_LocalizedText @text )
+{
+    if ( @text == null )
+        return "";
+    int previous = WE_I18n_EnterClient( client );
+    String result = text.Resolve();
+    WE_I18n_Leave( previous );
+    return result;
+}
+
+// Console message (WE_Print adds the theme prefix) in one recipient's language.
+void WE_Localized_Print( Client @client, const String &in prefix,
+    WE_LocalizedText @text, const String &in suffix )
+{
+    if ( @client == null || @text == null )
+        return;
+    WE_Print( client, prefix + WE_Localized_ResolveFor( client, text ) + suffix );
+}
+
+// Engine chat message (G_PrintMsg) to one client in that client's language.
+// Never call G_PrintMsg with a null entity here: it would broadcast the
+// recipient's text to everyone.
+void WE_Localized_Chat( Client @client, const String &in prefix,
+    WE_LocalizedText @text, const String &in suffix )
+{
+    if ( @client == null || @text == null )
+        return;
+    Entity @ent = @client.getEnt();
+    if ( @ent == null )
+        return;
+    WE_PrintMsg( ent, prefix + WE_Localized_ResolveFor( client, text ) + suffix );
+}
+
+void WE_Localized_ChatAllInternal( Client @skip, const String &in lead,
+    WE_I18nKey prefixKey, const String &in middle,
+    WE_LocalizedText @text, const String &in suffix )
+{
+    if ( @text == null )
+        return;
+    bool hasPrefix = int( prefixKey ) >= 0 && int( prefixKey ) < int( WE_I18N_COUNT );
+    for ( int i = 0; i < maxClients; i++ )
+    {
+        Client @client = @G_GetClient( i );
+        if ( @client == null || client.state() <= CS_CONNECTING )
+            continue;
+        if ( @skip != null && client.playerNum == skip.playerNum )
+            continue;
+        Entity @ent = @client.getEnt();
+        if ( @ent == null )
+            continue;
+
+        int previous = WE_I18n_EnterClient( client );
+        String message = lead;
+        if ( hasPrefix )
+            message += WE_T( prefixKey );
+        message += middle + text.Resolve() + suffix;
+        WE_I18n_Leave( previous );
+        WE_PrintMsg( ent, message );
+    }
+}
+
+// Broadcast on the engine chat channel, resolving the message separately for
+// each connected recipient so personal language preferences are respected.
+void WE_Localized_ChatAll( Client @skip, const String &in prefix,
+    WE_LocalizedText @text, const String &in suffix )
+{
+    WE_Localized_ChatAllInternal( skip, prefix, WE_I18N_COUNT, "", text, suffix );
+}
+
+// Same as WE_Localized_ChatAll, with a translated banner (for example the map
+// vote prefix) resolved in each recipient's language.
+void WE_Localized_ChatAllPrefixed( Client @skip, const String &in lead,
+    WE_I18nKey prefixKey, const String &in middle,
+    WE_LocalizedText @text, const String &in suffix )
+{
+    WE_Localized_ChatAllInternal( skip, lead, prefixKey, middle, text, suffix );
+}
+
 String[] weReplyCells( WE_REPLY_MAX_CELLS );
 int weReplyTableCols = 0;
 int weReplyTableRows = 0;

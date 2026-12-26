@@ -9,6 +9,7 @@ class WE_UI_Lock
     String owner;
     int mode;
     String reason;
+    int reasonKey;
 
     WE_UI_Lock()
     {
@@ -16,6 +17,7 @@ class WE_UI_Lock
         this.owner = "";
         this.mode = WE_UI_LOCK_NORMAL;
         this.reason = "";
+        this.reasonKey = -1;
     }
 }
 
@@ -52,6 +54,8 @@ String WE_UI_PolicyReason()
         WE_UI_Lock@ lock = @weUILocks[i];
         if ( @lock == null || !lock.active )
             continue;
+        if ( lock.reasonKey >= 0 && lock.reasonKey < int( WE_I18N_COUNT ) )
+            return WE_T( WE_I18nKey( lock.reasonKey ) );
         if ( lock.reason.len() > 0 )
             return lock.reason;
     }
@@ -83,7 +87,8 @@ void WE_UI_PolicyRevokeTokens()
 
 // Idempotent for the same owner: updating mode replaces the old mode and
 // revokes tokens that the new policy denies.
-bool WE_UI_PolicyAcquire( const String &in owner, int mode, const String &in reason )
+bool WE_UI_PolicyAcquireInternal( const String &in owner, int mode,
+    const String &in reason, int reasonKey )
 {
     if ( owner.len() == 0 )
         return false;
@@ -113,8 +118,21 @@ bool WE_UI_PolicyAcquire( const String &in owner, int mode, const String &in rea
     target.owner = owner;
     target.mode = mode;
     target.reason = reason;
+    target.reasonKey = reasonKey;
     WE_UI_PolicyRevokeTokens();
     return true;
+}
+
+bool WE_UI_PolicyAcquire( const String &in owner, int mode, const String &in reason )
+{
+    return WE_UI_PolicyAcquireInternal( owner, mode, reason, -1 );
+}
+
+// Store an i18n key rather than a pretranslated string so every viewer reads
+// the modal denial reason in their own language.
+bool WE_UI_PolicyAcquireKey( const String &in owner, int mode, WE_I18nKey reasonKey )
+{
+    return WE_UI_PolicyAcquireInternal( owner, mode, "", int( reasonKey ) );
 }
 
 
@@ -129,6 +147,7 @@ bool WE_UI_PolicyRelease( const String &in owner )
         lock.active = false;
         lock.owner = "";
         lock.reason = "";
+        lock.reasonKey = -1;
         found = true;
     }
     return found;

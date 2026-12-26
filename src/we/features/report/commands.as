@@ -56,11 +56,10 @@ bool WE_Cmd_Report( Client @client, const String &argsString, int argc )
     reply.AddLine( WE_T( WE_I18N_REPORT_REVIEW ) );
     reply.Send( client );
 
-    WE_PrintMsg( null,
-        S_COLOR_YELLOW + "[WE] " + S_COLOR_WHITE
-        + WE_T( WE_I18N_REPORT_CHAT, WE_StripColors( client.name ),
-            WE_ClientDisplayName( target ), S_COLOR_CYAN + reason )
-        + "\n" );
+    WE_LocalizedText chat( WE_I18N_REPORT_CHAT, WE_StripColors( client.name ),
+        WE_ClientDisplayName( target ), S_COLOR_CYAN + reason );
+    WE_Localized_ChatAll( null, S_COLOR_YELLOW + "[WE] " + S_COLOR_WHITE,
+        chat, "\n" );
     return true;
 }
 
@@ -80,11 +79,10 @@ void WE_Report_OnKill( Client @attackerClient, const String &args )
 
     String body = WE_Theme_Color( "body" );
     String accent = WE_Theme_Color( "accent" );
-    WE_Print( victim,
-        WE_T( WE_I18N_REPORT_DEATH_HINT,
-            accent + "/report " + attackerClient.playerNum + body,
-            WE_StripColors( attackerClient.name ) )
-        + "\n" );
+    WE_LocalizedText hint( WE_I18N_REPORT_DEATH_HINT,
+        accent + "/report " + attackerClient.playerNum + body,
+        WE_StripColors( attackerClient.name ) );
+    WE_Localized_Print( victim, "", hint, "\n" );
 }
 
 void WE_Report_OnScoreEvent( Client @client, const String &score_event, const String &args )

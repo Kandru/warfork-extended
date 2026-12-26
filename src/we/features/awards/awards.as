@@ -413,8 +413,9 @@ void WE_Awards_ApplyGrant( Client @client, int idx )
     }
 
     String title = weAwardTitle[idx];
-    String awardMsg = S_COLOR_YELLOW + WE_T( WE_I18N_AWARD_GRANTED_CENTER,
+    WE_LocalizedText granted( WE_I18N_AWARD_GRANTED_CENTER,
         S_COLOR_WHITE + title + S_COLOR_YELLOW, "" + count );
+    String awardMsg = S_COLOR_YELLOW + WE_Localized_ResolveFor( client, granted );
 
     if ( we_awards_center_message.integer == 1 )
         client.addAward( awardMsg );
@@ -426,22 +427,9 @@ void WE_Awards_ApplyGrant( Client @client, int idx )
         if ( @selfEnt != null )
             WE_PrintMsg( selfEnt, prefix + awardMsg + "\n" );
 
-        String others = prefix + WE_T( WE_I18N_AWARD_CHAT_GOT,
-            WE_StripColors( client.name ), S_COLOR_YELLOW + title, "" + count ) + "\n";
-        for ( int i = 0; i < maxClients; i++ )
-        {
-            Client @other = @G_GetClient( i );
-            if ( @other == null )
-                continue;
-            if ( other.playerNum == client.playerNum )
-                continue;
-            if ( other.state() <= CS_CONNECTING )
-                continue;
-            Entity @otherEnt = @other.getEnt();
-            if ( @otherEnt == null )
-                continue;
-            WE_PrintMsg( otherEnt, others );
-        }
+        WE_LocalizedText others( WE_I18N_AWARD_CHAT_GOT,
+            WE_StripColors( client.name ), S_COLOR_YELLOW + title, "" + count );
+        WE_Localized_ChatAll( client, prefix, others, "\n" );
     }
 
     G_Print( WE_StripColors( client.name ) + " earned award: " + title + " (x" + count + ")\n" );
@@ -500,11 +488,17 @@ bool WE_Awards_RemoveIndex( Client @client, int idx )
 
     String title = weAwardTitle[idx];
     if ( count > 0 )
-        WE_Print( client, S_COLOR_YELLOW + WE_T( WE_I18N_AWARD_REMOVED,
-            S_COLOR_WHITE + title + S_COLOR_YELLOW, "" + count ) + "\n" );
+    {
+        WE_LocalizedText removed( WE_I18N_AWARD_REMOVED,
+            S_COLOR_WHITE + title + S_COLOR_YELLOW, "" + count );
+        WE_Localized_Print( client, S_COLOR_YELLOW, removed, "\n" );
+    }
     else
-        WE_Print( client, S_COLOR_YELLOW + WE_T( WE_I18N_AWARD_REMOVED_LAST,
-            S_COLOR_WHITE + title ) + "\n" );
+    {
+        WE_LocalizedText removed( WE_I18N_AWARD_REMOVED_LAST,
+            S_COLOR_WHITE + title );
+        WE_Localized_Print( client, S_COLOR_YELLOW, removed, "\n" );
+    }
     return true;
 }
 

@@ -1251,7 +1251,8 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
                 transition.Redraw( WE_Theme_Color( "error" ) + WE_T( WE_I18N_RESPAWN_SPECTATOR ) );
                 return;
             }
-            WE_Print( target, WE_Theme_Color( "warn" ) + WE_T( WE_I18N_RESPAWN_NOTIFY ) + "\n" );
+            WE_LocalizedText notify( WE_I18N_RESPAWN_NOTIFY );
+            WE_Localized_Print( target, WE_Theme_Color( "warn" ), notify, "\n" );
             transition.Redraw( WE_Theme_Color( "success" ) + WE_T( WE_I18N_RESPAWN_DONE ) );
             return;
         }
@@ -1324,7 +1325,8 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
             transition.Redraw();
             return;
         }
-        WE_Print( target, WE_Theme_Color( "warn" ) + WE_T( WE_I18N_CHANGETEAM_NOTIFY ) + "\n" );
+        WE_LocalizedText notify( WE_I18N_CHANGETEAM_NOTIFY );
+        WE_Localized_Print( target, WE_Theme_Color( "warn" ), notify, "\n" );
         transition.Redraw( WE_Theme_Color( "success" ) + WE_T( WE_I18N_CHANGETEAM_DONE ) );
         return;
     }

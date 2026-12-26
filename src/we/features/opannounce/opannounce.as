@@ -10,11 +10,9 @@ void WE_OpAnnounce_OnScoreEvent( Client @client, const String &score_event, cons
     if ( !WE_IsOperator( client ) )
         return;
 
-    WE_PrintMsg( null,
-        WE_Theme_Prefix()
-        + WE_T( WE_I18N_OPANNOUNCE,
-            WE_StripColors( client.name ) + WE_Theme_Color( "accent" ) )
-        + "\n" );
+    WE_LocalizedText announce( WE_I18N_OPANNOUNCE,
+        WE_StripColors( client.name ) + WE_Theme_Color( "accent" ) );
+    WE_Localized_ChatAll( null, WE_Theme_Prefix(), announce, "\n" );
 }
 
 void WE_OpAnnounce_Register()

@@ -59,7 +59,7 @@ String WE_UI_Quote( const String &in clean )
 
 // Allocate one token per rendered row and emit a single mucu page. Returns the
 // number of rows emitted, or 0 if nothing could be rendered.
-int WE_UI_SendScreen( Client @client, WE_UI_Provider @provider, const String &in node,
+int WE_UI_SendScreenInner( Client @client, WE_UI_Provider @provider, const String &in node,
     const String &in params, int page, WE_UI_Screen @screen )
 {
     if ( @client == null || @provider == null || @screen == null )
@@ -108,4 +108,15 @@ int WE_UI_SendScreen( Client @client, WE_UI_Provider @provider, const String &in
 
     client.execGameCommand( command );
     return rows;
+}
+
+int WE_UI_SendScreen( Client @client, WE_UI_Provider @provider, const String &in node,
+    const String &in params, int page, WE_UI_Screen @screen )
+{
+    if ( @client == null )
+        return 0;
+    int previous = WE_I18n_EnterClient( client );
+    int result = WE_UI_SendScreenInner( client, provider, node, params, page, screen );
+    WE_I18n_Leave( previous );
+    return result;
 }

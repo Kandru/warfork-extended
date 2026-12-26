@@ -91,6 +91,8 @@ WE_MODULES = (
     "utils/perms.as",
     "player/users.as",
     "utils/console.as",
+    "features/settings/settings.as",
+    "features/settings/ui.as",
     "player/player_data.as",
     "player/register.as",
     "features/banlist/store.as",

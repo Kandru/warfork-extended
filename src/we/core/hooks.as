@@ -55,13 +55,18 @@ void WE_Hooks_AddMatchStateFinishedBefore( WE_HookMatchStateFinishedBeforeFn @fn
 
 bool WE_Hooks_DispatchCommandBefore( Client @client, const String &cmdString, const String &argsString, int argc )
 {
+    int previous = WE_I18n_EnterClient( client );
     for ( int i = 0; i < weHookCommandBeforeCount; i++ )
     {
         if ( @weHookCommandBefore[i] == null )
             continue;
         if ( weHookCommandBefore[i]( client, cmdString, argsString, argc ) )
+        {
+            WE_I18n_Leave( previous );
             return true;
+        }
     }
+    WE_I18n_Leave( previous );
     return false;
 }
 
@@ -173,24 +178,31 @@ void WE_Hooks_DispatchThinkAfter()
 
 bool WE_Hooks_DispatchScoreEventBefore( Client @client, const String &score_event, const String &args )
 {
+    int previous = WE_I18n_EnterClient( client );
     for ( int i = 0; i < weHookScoreBeforeCount; i++ )
     {
         if ( @weHookScoreBefore[i] == null )
             continue;
         if ( weHookScoreBefore[i]( client, score_event, args ) == WE_HOOK_SKIP )
+        {
+            WE_I18n_Leave( previous );
             return true;
+        }
     }
+    WE_I18n_Leave( previous );
     return false;
 }
 
 void WE_Hooks_DispatchScoreEventAfter( Client @client, const String &score_event, const String &args )
 {
+    int previous = WE_I18n_EnterClient( client );
     for ( int i = 0; i < weHookScoreAfterCount; i++ )
     {
         if ( @weHookScoreAfter[i] == null )
             continue;
         weHookScoreAfter[i]( client, score_event, args );
     }
+    WE_I18n_Leave( previous );
 }
 
 void WE_Hooks_DispatchShutdown()
