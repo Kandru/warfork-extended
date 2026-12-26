@@ -33,6 +33,7 @@ disabled independently, and disabling a feature does not delete its stored data.
 | Scoreboard clan tags | Applies an operator clan tag and hides a configured reserved clan tag for non-operators. | `we_feature_clan` (`0`) |
 | Nickname moderation | Warns players who repeatedly change their name in-game, then bans and kicks them. | `we_feature_nickban` (`0`) |
 | Console theme | Assigns colors to roles such as accents, errors, warnings, and success messages. | `theme.txt` |
+| Localization | Server-wide English and German (informal Du) messages, command help, and menus. Unsupported language values fall back to English. | `we_language` (`en`) |
 | Custom gametype API | Player-data accessors and named key-value documents that custom gametypes can use through the public API. | Available with `we_enabled` (`1`) |
 
 Feature toggles control runtime behavior only; server files and saved player
@@ -155,6 +156,12 @@ set g_gametype "we_bomb"
   paginated output.
 - `we_debug` (`0`) enables extra wrapper debug prints in debug builds;
   production builds do not include those prints.
+- `we_language` (`en`) selects the server-wide language for player/operator
+  messages, command help, and menus. Supported values are `en` (English) and
+  `de` (German, informal Du). Unsupported or empty values fall back to `en`;
+  missing German entries fall back to English. Changes apply immediately and
+  are also available in the `we_admin` Settings screen. See
+  [`docs/i18n.md`](docs/i18n.md) for the translation guide.
 
 The full annotated settings reference is
 [`configs/warfork-extended.cfg.example`](configs/warfork-extended.cfg.example).

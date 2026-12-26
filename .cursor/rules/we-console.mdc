@@ -12,5 +12,6 @@ alwaysApply: true
 - List items: `AddItem` → grey `- `. Multi-field rows: tables (`TableHeader*` / `TableAddRow` / `TableSet`), not ad-hoc lists.
 - Shared helpers: `WE_Reply_AddPlayers` (optional Team), `WE_Reply_AddRecentDisconnects` (IDs 900+), `WE_Reply_AddItems`, `WE_Reply_AddTeams` — each emits its own section title.
 - Colors: `WE_Theme_Color(role)` or `S_COLOR_*` only — never `^N` literals. Roles in `warfork-extended/theme.txt` (`accent`/`header` orange, `sep`/`marker` grey, `body` white). Public chat names: `WE_StripColors` / `WE_ClientDisplayName`.
-- Register: `WE_Cmds_Add(name, params, description, requiresOperator, @handler)` so `we_help` can list them. Dispatch already enforces the operator flag.
+- Register: `WE_Cmds_Add(name, params, description, requiresOperator, @handler)` so `we_help` can list them. Dispatch already enforces the operator flag. Built-in descriptions use a `WE_I18nKey`; literal descriptions remain supported for custom gametypes.
+- Player/operator text uses `WE_T(WE_I18N_..., args...)`; see `docs/i18n.md`. Catalog strings have no colors/newlines; call sites own theme colors and newlines.
 - Player resolve: `WE_ClientFromArg( …, includeSpectators, withTeam )`. Kick/ban tables omit Team (`withTeam=false`). Recent offline ban targets: numeric IDs ≥ 900.

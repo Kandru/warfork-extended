@@ -67,6 +67,11 @@ Prefer testing through the real boundary:
 
 Use internal functions for pure codecs, parsers, and edge-case matrices.
 
+`suites/test_i18n.as` enforces catalog completeness, English/German placeholder
+parity, fallback behavior, and UTF-8 UI/printing. When adding user-facing text,
+add the key and both translations first; the catalog test fails on missing or
+mismatched entries. See `docs/i18n.md`.
+
 ## When production code uses a new engine API
 
 1. Add and bind the behavior in `support/fake_engine.as`.
