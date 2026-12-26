@@ -871,3 +871,85 @@ void test_bots_respawn_kicks_every_live_bot_and_normalizes_values()
     WE_Test_EqualInt( "map reset reveals applied native skill", WE_Bots_Skill(), 1 );
     WE_Test_Assert( "map reset clears pending marker", !WE_Bots_SkillPending() );
 }
+
+void test_admin_ui_action_results_keep_menu_open()
+{
+    GT_InitGametype();
+    Client @op = WE_Fake_AddClient( 0, "Op", "76561198000040000", TEAM_ALPHA );
+    op.isOperator = true;
+    for ( int i = 1; i <= 8; i++ )
+        WE_Fake_AddClient( i, "P" + i, "7656119800004000" + i, TEAM_ALPHA );
+    for ( int i = 1; i <= 8; i++ )
+        WE_Fake_AddItem( i, "weapon_w" + i, "W" + i, IT_WEAPON );
+
+    GT_Command( op, "we_admin", "", 0 );
+    WE_UI_Session@ session = @WE_UI_SessionGet( op, false );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "players" ),
+        "open players for action flow" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "players", "next" ),
+        "go to second players page" );
+    AdminUITest_ClickToken( op,
+        AdminUITest_FindPickBySteam( session, "76561198000040008" ),
+        "pick target on second page" );
+    WE_Test_Contains( "target player page opened", WE_Fake_LastCommand(), "mecu \"P8\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "respawn" ),
+        "respawn from player page" );
+    WE_Test_Contains( "respawn keeps player page open", WE_Fake_LastCommand(), "mecu \"P8\"" );
+    WE_Test_Contains( "respawn message shown", WE_Fake_Messages(), WE_MSG_RESPAWN_DONE );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "strip" ),
+        "strip from player page" );
+    WE_Test_Contains( "strip keeps player page open", WE_Fake_LastCommand(), "mecu \"P8\"" );
+    WE_Test_Contains( "strip message shown", WE_Fake_Messages(), WE_MSG_WEAPON_STRIP_DONE );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "giveMenu" ),
+        "open weapon picker" );
+    WE_Test_Contains( "weapon picker title includes count and page",
+        WE_Fake_LastCommand(), "mecu \"Weapon (8 entries, page 1/2)\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "giveweapon", "next" ),
+        "go to second weapon page" );
+    WE_Test_Contains( "second weapon page title",
+        WE_Fake_LastCommand(), "mecu \"Weapon (8 entries, page 2/2)\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByPrefix( session, "giveweapon", "item " ),
+        "give weapon from second page" );
+    WE_Test_Contains( "give weapon keeps weapon page open",
+        WE_Fake_LastCommand(), "mecu \"Weapon (8 entries, page 2/2)\"" );
+    WE_Test_Contains( "give weapon message shown", WE_Fake_Messages(), WE_MSG_WEAPON_GIVE_DONE );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "giveweapon", "back" ),
+        "back to player from weapon picker" );
+    WE_Test_Contains( "weapon back returns to player", WE_Fake_LastCommand(), "mecu \"P8\"" );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "kickMenu" ),
+        "open kick confirmation" );
+    WE_Test_Contains( "kick confirmation shown", WE_Fake_LastCommand(), "mecu \"Kick P8?\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmkick", "confirm" ),
+        "confirm kick" );
+    WE_Test_Contains( "kick returns to player page", WE_Fake_LastCommand(), "mecu \"P8\"" );
+    WE_Test_NotContains( "kick does not redraw confirmation", WE_Fake_LastCommand(), "Kick P8?" );
+    WE_Test_Contains( "kick message shown", WE_Fake_Messages(), WE_MSG_KICK_DONE );
+
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "banMenu" ),
+        "open ban confirmation" );
+    WE_Test_Contains( "ban confirmation shown", WE_Fake_LastCommand(), "mecu \"Ban P8?\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmban", "confirm" ),
+        "confirm ban" );
+    WE_Test_Contains( "ban returns to player page", WE_Fake_LastCommand(), "mecu \"P8\"" );
+    WE_Test_Contains( "ban message shown", WE_Fake_Messages(), WE_MSG_BAN_DONE );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "back" ),
+        "back to players after confirm actions" );
+    WE_Test_Contains( "confirm flow preserves players origin page",
+        WE_Fake_LastCommand(), "mecu \"Players (9 entries, page 2/2)\"" );
+
+    we_feature_respawn.integer = 0;
+    AdminUITest_ClickToken( op,
+        AdminUITest_FindPickBySteam( session, "76561198000040008" ),
+        "pick target again" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "respawn" ),
+        "disabled respawn" );
+    WE_Test_Contains( "disabled respawn keeps player page open",
+        WE_Fake_LastCommand(), "mecu \"P8\"" );
+    WE_Test_Contains( "disabled respawn reports reason",
+        WE_Fake_Messages(), WE_MSG_RESPAWN_DISABLED );
+    we_feature_respawn.integer = 1;
+}
