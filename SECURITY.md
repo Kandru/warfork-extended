@@ -6,7 +6,7 @@ Privately report vulnerabilities via GitHub Security Advisories on this reposito
 
 ## Operator model
 
-A client is an operator if they used the engine `op <password>` command **or** their SteamID64 is listed in `we_operators`. Treat `op` password and webhook URLs as secrets. `we_operators` is a server cvar (not userinfo).
+A client is an operator if they used the engine `op <password>` command **or** their SteamID64 is listed in `we_owners`. Treat `op` password and webhook URLs as secrets. `we_ownwers` is a server cvar (not userinfo).
 
 Identity on disk is **SteamID64 only** (17 digits). Anything else is ignored for user files, bans, reports, locks, and the operator list.
 
