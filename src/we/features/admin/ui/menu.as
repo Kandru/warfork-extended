@@ -302,20 +302,32 @@ bool WE_AdminUI_BuildAdmins( WE_UI_Screen @screen )
     return true;
 }
 
-void WE_AdminUI_CollectOwners( array<Client@>& owners )
+void WE_AdminUI_CollectOwners( String[]@ ids, String[]@ labels )
 {
-    owners.resize( 0 );
+    ids.resize( 0 );
+    labels.resize( 0 );
+
+    String[] ownerIds;
+    WE_Operators_GetOwnerSteamIds( ownerIds );
+    for ( uint i = 0; i < ownerIds.length(); i++ )
+    {
+        String id = ownerIds[i];
+        ids.insertLast( id );
+        labels.insertLast( "[Owner] " + WE_AdminUI_ResolveSteamDisplay( id, "", "" ) );
+    }
+
     for ( int i = 0; i < maxClients; i++ )
     {
         Client @other = @G_GetClient( i );
         if ( !WE_ClientListed( other, true ) || !other.isOperator )
             continue;
         String id = WE_SteamId( other );
-        if ( id.len() == 0 )
+        if ( id.len() == 0 || WE_AdminUI_ListContains( ids, id ) )
             continue;
-        if ( WE_Operators_IsConfiguredSteamId( id ) || WE_Operators_IsManaged( id ) )
+        if ( WE_Operators_IsManaged( id ) )
             continue;
-        owners.insertLast( @other );
+        ids.insertLast( id );
+        labels.insertLast( "[Owner] " + WE_ClientDisplayName( other ) );
     }
 }
 
@@ -323,19 +335,17 @@ bool WE_AdminUI_BuildOwners( int page, WE_UI_Screen @screen )
 {
     WE_Operators_Reload();
 
-    array<Client@> owners;
-    WE_AdminUI_CollectOwners( owners );
+    String[] ownerIds;
+    String[] ownerLabels;
+    WE_AdminUI_CollectOwners( ownerIds, ownerLabels );
 
     int start;
     int end;
-    page = WE_AdminUI_BeginPage( int( owners.length() ), page, WE_ADMIN_UI_PAGE_SIZE,
+    page = WE_AdminUI_BeginPage( int( ownerIds.length() ), page, WE_ADMIN_UI_PAGE_SIZE,
         "Owner", screen, start, end );
     for ( int i = start; i < end; i++ )
-    {
-        Client @owner = @owners[i];
-        screen.AddRow( "[Owner] " + WE_ClientDisplayName( owner ), "ownerRefresh" );
-    }
-    WE_AdminUI_AddPagerFor( screen, int( owners.length() ), page, WE_ADMIN_UI_PAGE_SIZE );
+        screen.AddRow( ownerLabels[i], "ownerRefresh" );
+    WE_AdminUI_AddPagerFor( screen, int( ownerIds.length() ), page, WE_ADMIN_UI_PAGE_SIZE );
     screen.AddRow( "Back", "back" );
     return true;
 }
@@ -360,28 +370,16 @@ bool WE_AdminUI_BuildManageAdmins( int page, WE_UI_Screen @screen )
         codes.insertLast( isGlobal ? "g" : "l" );
     }
 
-    String[] cvarIds;
-    WE_Operators_GetCvarSteamIds( cvarIds );
-    for ( uint i = 0; i < cvarIds.length(); i++ )
+    String[] ownerIds;
+    String[] ownerLabels;
+    WE_AdminUI_CollectOwners( ownerIds, ownerLabels );
+    for ( uint i = 0; i < ownerIds.length(); i++ )
     {
-        String id = cvarIds[i];
+        String id = ownerIds[i];
         if ( WE_AdminUI_ListContains( ids, id ) )
             continue;
         ids.insertLast( id );
-        labels.insertLast( "[Config] " + WE_AdminUI_ResolveSteamDisplay( id, "", "" ) );
-        codes.insertLast( "c" );
-    }
-
-    array<Client@> owners;
-    WE_AdminUI_CollectOwners( owners );
-    for ( uint i = 0; i < owners.length(); i++ )
-    {
-        Client @other = @owners[i];
-        String id = WE_SteamId( other );
-        if ( WE_AdminUI_ListContains( ids, id ) )
-            continue;
-        ids.insertLast( id );
-        labels.insertLast( "[Owner] " + WE_ClientDisplayName( other ) );
+        labels.insertLast( ownerLabels[i] );
         codes.insertLast( "o" );
     }
 
@@ -624,13 +622,7 @@ bool WE_AdminUI_BuildConfirmRemoveAdmin( const String &in params, WE_UI_Screen @
 
 bool WE_AdminUI_BuildAdminInfo( const String &in params, WE_UI_Screen @screen )
 {
-    String code = params.getToken( 0 );
-    String steamid = params.getToken( 1 );
-    String display = WE_AdminUI_ResolveSteamDisplay( steamid, "", "" );
-    if ( code == "c" )
-        screen.title = "Config admin: " + display;
-    else
-        screen.title = "Owner: " + display;
+    screen.title = "Owner: " + WE_AdminUI_ResolveSteamDisplay( params, "", "" );
     screen.AddRow( "Back", "back" );
     return true;
 }
@@ -953,9 +945,9 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
             transition.Go( "confirmremoveadmin", steamid + " " + code, page );
             return;
         }
-        if ( code == "c" || code == "o" )
+        if ( code == "o" )
         {
-            transition.Go( "admininfo", code + " " + steamid, page );
+            transition.Go( "admininfo", steamid, page );
             return;
         }
         return;

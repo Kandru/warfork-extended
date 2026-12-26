@@ -74,7 +74,7 @@ class TestMenuFrameworkWiring(unittest.TestCase):
         )
         cvars = (SRC / "core" / "cvars.as").read_text(encoding="utf-8")
         configured = set(re.findall(r"\bCvar\s+(we_[A-Za-z0-9_]+)\s*\(", cvars))
-        expected = configured - {"we_operators", "we_startmap_done"}
+        expected = configured - {"we_owners", "we_startmap_done"}
         listed = set(
             re.findall(r'WE_AdminSettings_Add\(\s*"([^"]+)"', settings)
         )

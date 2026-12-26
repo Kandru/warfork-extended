@@ -17,15 +17,15 @@ set we_debug "0"
 // Shared page size for paginated lists/tables (1-50)
 set we_pagination_page_size "10"
 
-// SteamID64 operators (17 digits, comma-separated; spaces/tabs OK).
-// Same privileges as engine: op <password>
+// SteamID64 owners (17 digits, comma-separated; spaces/tabs OK).
+// Same privileges as engine: op <password> (shown as owners in we_admin)
 // Always on when we_enabled is 1 (no we_feature_* gate).
 // Admins granted/removed through we_admin are stored separately in
 // warfork-extended/global/admins.txt (global grants) or the server directory
 // (local grants); entries here stay read-only in the menu.
-set we_operators ""
+set we_owners ""
 
-// Feature toggles (player/users + we_operators are always on when we_enabled is 1)
+// Feature toggles (player/users + we_owners are always on when we_enabled is 1)
 // Ban list storage + enforcement.
 set we_feature_banlist "1"
 set we_feature_weapon "1"

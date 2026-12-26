@@ -8,15 +8,15 @@ void test_operator_command_gate_and_list_refresh()
     WE_Test_NotContains( "denied command did not kick", WE_Fake_LastCommand(), "kick" );
     weFakeOrigCommand = 0;
 
-    we_operators.string = "bad, 76561198000000010 76561198000000099x";
+    we_owners.string = "bad, 76561198000000010 76561198000000099x";
     WE_Test_Assert( "listed operator recognized", WE_IsListedOperator( user ) );
     WE_Test_Assert( "invalid operator token ignored", !WE_IsListedOperator( target ) );
     WE_Test_Assert( "listed operator is operator", WE_IsOperator( user ) );
     WE_Test_Assert( "unlisted not operator", !WE_IsOperator( target ) );
 
-    we_operators.string = "";
+    we_owners.string = "";
     Client @fresh = WE_Fake_AddClient( 2, "Fresh", "76561198000000012", TEAM_ALPHA );
-    we_operators.string = "76561198000000012";
+    we_owners.string = "76561198000000012";
     GT_ScoreEvent( fresh, "enterGame", "" );
     WE_Test_Assert( "enterGame applies operator flag", fresh.isOperator );
     WE_Test_NotContains( "we command not forwarded", WE_Fake_LastCommand(), "we_kick" );

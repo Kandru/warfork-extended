@@ -1,5 +1,5 @@
 // SteamID operators — always on when we_enabled is 1 (no we_feature_*).
-// Sources: engine op clients, we_operators (server config), global persisted
+// Sources: engine op clients, we_owners (server config), global persisted
 // grants, and persisted grants for the current server.
 
 String WE_OperatorsGlobalPath() { return WE_GlobalPath( "admins.txt" ); }
@@ -25,7 +25,7 @@ String[] weOperatorsAppliedIdentity( maxClients );
 
 void WE_Operators_RefreshCache()
 {
-    String list = we_operators.string;
+    String list = we_owners.string;
     if ( list == weOperatorsCache )
         return;
 
@@ -51,7 +51,7 @@ void WE_Operators_RefreshCache()
     }
 }
 
-bool WE_Operators_IsConfiguredSteamId( const String &in steamid )
+bool WE_Operators_IsOwnerSteamId( const String &in steamid )
 {
     if ( !WE_ValidSteamId( steamid ) )
         return false;
@@ -177,7 +177,7 @@ bool WE_Operators_IsManaged( const String &in steamid )
     return WE_Operators_FindManaged( steamid ) >= 0;
 }
 
-void WE_Operators_GetCvarSteamIds( String[]@ ids )
+void WE_Operators_GetOwnerSteamIds( String[]@ ids )
 {
     if ( @ids == null )
         return;
@@ -219,7 +219,7 @@ bool WE_IsListedOperator( Client @client )
     String steamid = WE_SteamId( client );
     if ( steamid.len() == 0 )
         return false;
-    if ( WE_Operators_IsConfiguredSteamId( steamid ) )
+    if ( WE_Operators_IsOwnerSteamId( steamid ) )
         return true;
     return WE_Operators_IsManaged( steamid );
 }
@@ -289,7 +289,7 @@ bool WE_Operators_CanManageGlobal( Client @client )
         && weOperatorsAppliedIdentity[slot] == steamid;
     if ( client.isOperator && !appliedByWE )
         return true;
-    if ( WE_Operators_IsConfiguredSteamId( steamid ) )
+    if ( WE_Operators_IsOwnerSteamId( steamid ) )
         return true;
     return WE_Operators_IsGlobalManaged( steamid );
 }
@@ -300,7 +300,7 @@ int WE_Operators_AddManagedScoped( const String &in steamid, const String &in na
     if ( !WE_ValidSteamId( steamid ) )
         return WE_OPERATORS_ADD_FAILED;
     WE_Operators_EnsureLoaded();
-    if ( WE_Operators_IsConfiguredSteamId( steamid )
+    if ( WE_Operators_IsOwnerSteamId( steamid )
         || WE_Operators_FindManaged( steamid ) >= 0 )
         return WE_OPERATORS_ADD_EXISTS;
     if ( int( weOperatorsManagedIds.length() ) >= WE_MAX_MANAGED_OPERATORS )

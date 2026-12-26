@@ -8,7 +8,7 @@ void test_welcome_and_operator_announcements()
     WE_Test_Contains( "welcome names player", WE_Fake_Messages(), "Hey Alice" );
     WE_Test_Contains( "welcome mentions help", WE_Fake_Messages(), "we_help" );
 
-    we_operators.string = "76561198000001000";
+    we_owners.string = "76561198000001000";
     before = weFakeMessages.length();
     GT_ScoreEvent( client, "enterGame", "" );
     WE_Test_Contains( "operator join announced", WE_Fake_Messages(), "Alice" );

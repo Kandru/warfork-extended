@@ -18,7 +18,7 @@ disabled independently, and disabling a feature does not delete its stored data.
 |---------|------------------|-------------------|
 | Statistics | Server-wide and per-player leaderboards, per-mode ratings, overall and current-period totals, and per-map race bests through `we_stats` / `we_statistics`. | `we_feature_stats` (`1`) |
 | Persistent profiles | SteamID64-keyed player profiles, connection history, recent-disconnect lookup, and public player-data storage for custom gametypes. | Always available with `we_enabled` (`1`) |
-| Operator administration | Player lookup, kick, ban/unban, respawn, team changes, item management, award administration, and menu-managed admin grants. Operators are engine `op` clients, SteamIDs listed in `we_operators`, or menu-managed SteamIDs stored in `warfork-extended/admins.txt`. | `we_operators` (empty) |
+| Operator administration | Player lookup, kick, ban/unban, respawn, team changes, item management, award administration, and menu-managed admin grants. Operators are engine `op` clients, SteamIDs listed in `we_owners`, or menu-managed SteamIDs stored in `warfork-extended/admins.txt`. | `we_owners` (empty) |
 | Awards | A data-driven catalog of composable awards using event triggers, player facts, aggregates, and time windows. Awards can be granted once per player, every time, or at most once per round, map session, UTC hour/day/week/month. Operators can also grant or remove counts. | `we_feature_awards` (`1`), `awards.txt` |
 | Player reports | Players can report another player with a reason. Entries are appended to a report log and can be forwarded to Discord by the optional notifier. | `we_feature_report` (`1`) |
 | Discord report notifications | Optional Go tool that watches `report.txt` and posts new reports to Discord webhooks. | Optional, in [`tools/report-notify/`](tools/report-notify/) |
@@ -118,18 +118,18 @@ A minimal server configuration is:
 
 ```cfg
 set we_enabled "1"
-set we_operators "76561198000000000, 76561198000000001"
+set we_owners "76561198000000000, 76561198000000001"
 set g_gametype "we_bomb"
 ```
 
 - `we_enabled` (`1`) is the master switch for framework commands, hooks, and
   feature behavior. Setting it to `0` leaves wrapped gametypes running their
   original rules.
-- `we_operators` is a comma-separated list of SteamID64 operators. Spaces and
-  tabs are allowed. They receive the same privileges as engine `op` clients.
-  Admins granted through `we_admin` are stored separately in
-  `warfork-extended/admins.txt`; configured `we_operators` entries are
-  read-only in the menu.
+- `we_owners` is a comma-separated list of SteamID64 owners. Spaces and
+  tabs are allowed. They receive the same privileges as engine `op` clients and
+  appear as owners in the `we_admin` menu. Admins granted through `we_admin` are
+  stored separately in `warfork-extended/admins.txt`; configured `we_owners`
+  entries are read-only in the menu.
 - Feature toggles use `we_feature_*` cvars; see the feature table for names and
   defaults. The framework does not rewrite your configuration files; you
   control all settings through server cvars. The `we_admin` Settings screen
@@ -207,7 +207,7 @@ explicit, stable ID if either value can change.
 |------|-------------------------|---------|
 | `warfork-extended/global/` | Shared data is first written | Documents used by every server on this host. |
 | `warfork-extended/global/banlist.txt` | A ban is added or removed | Global ban records keyed by SteamID. |
-| `warfork-extended/global/admins.txt` | A global admin grant is changed | Global managed operator grants, merged with `we_operators`, local grants, and engine `op` status. |
+| `warfork-extended/global/admins.txt` | A global admin grant is changed | Global managed operator grants, merged with `we_owners`, local grants, and engine `op` status. |
 | `warfork-extended/global/awards.txt` | Initialization with awards enabled if missing; edited by server owners | Shared award catalog. |
 | `warfork-extended/global/theme.txt` | First initialization if missing; edited by server owners | Shared console color roles. |
 | `warfork-extended/global/kv/<name>.txt` | A gamemode calls `WE_KvGlobalSet` | Public key-value document shared by all servers. |

@@ -230,7 +230,7 @@ void test_admin_ui_admin_grant_persist_and_remove()
     target.clanName = "kandru";
     String targetId = "76561198000010201";
     String configured = "76561198000010202";
-    we_operators.string = configured;
+    we_owners.string = configured;
 
     WE_Test_Assert( "target starts non-operator", !WE_IsOperator( target ) );
     GT_Command( op, "we_admin", "", 0 );
@@ -249,6 +249,7 @@ void test_admin_ui_admin_grant_persist_and_remove()
     String owners = WE_Fake_LastCommand();
     WE_Test_Contains( "owners page title", owners, "mecu \"Owner 1/1\"" );
     WE_Test_Contains( "owners lists owner label", owners, "\"[Owner] Op\"" );
+    WE_Test_Contains( "owners lists cvar owner", owners, "\"[Owner] " + configured + "\"" );
     WE_Test_NotContains( "owners never use engine label", owners, "[Engine]" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "owners", "ownerRefresh" ),
         "click owner row" );
@@ -263,7 +264,7 @@ void test_admin_ui_admin_grant_persist_and_remove()
     String manage = WE_Fake_LastCommand();
     WE_Test_Contains( "manage admins title", manage, "mecu \"Manage admins 1/1\"" );
     WE_Test_Contains( "manage admins has add action", manage, "\"Add admin\"" );
-    WE_Test_Contains( "manage admins lists configured operator", manage, "[Config] " + configured );
+    WE_Test_Contains( "manage admins lists configured operator", manage, "[Owner] " + configured );
     WE_Test_Contains( "manage admins lists owner operator", manage, "[Owner] Op" );
     WE_Test_NotContains( "manage admins omits non-operator", manage, "Kalle" );
 
@@ -413,7 +414,7 @@ void test_admin_ui_admin_readonly_self_guard_and_storage_failures()
     String opid = "76561198000010300";
     String targetId = "76561198000010301";
     String configured = "76561198000010302";
-    we_operators.string = configured;
+    we_owners.string = configured;
     WE_Fake_FSSeed( WE_OperatorsLocalPath(), "admin_" + opid + "=Op~~1700000000\n" );
 
     GT_Command( op, "we_admin", "", 0 );
@@ -423,12 +424,12 @@ void test_admin_ui_admin_readonly_self_guard_and_storage_failures()
         "open manage admins" );
     String admins = WE_Fake_LastCommand();
     WE_Test_Contains( "seeded managed self shown", admins, "[local] Op" );
-    WE_Test_Contains( "configured admin shown", admins, "[Config] " + configured );
+    WE_Test_Contains( "configured admin shown", admins, "[Owner] " + configured );
 
-    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "manageadmins", "admin c " + configured ),
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "manageadmins", "admin o " + configured ),
         "inspect configured admin" );
     WE_Test_Contains( "configured admin is read-only", WE_Fake_LastCommand(),
-        "mecu \"Config admin: " + configured + "\"" );
+        "mecu \"Owner: " + configured + "\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "admininfo", "back" ),
         "back from admin info" );
     WE_Test_Contains( "admin info back returns to manage admins", WE_Fake_LastCommand(),
@@ -492,7 +493,7 @@ void test_admin_ui_manage_admins_owner_global_and_local_scope()
     String localId = WE_SteamId( targetLocal );
     String configId = WE_SteamId( configClient );
     String localAdminId = WE_SteamId( localAdmin );
-    we_operators.string = configId;
+    we_owners.string = configId;
     WE_Fake_FSSeed( WE_OperatorsLocalPath(),
         "admin_" + localAdminId + "=LocalAdmin~~1700000000\n" );
     WE_Operators_Reload();
@@ -507,7 +508,7 @@ void test_admin_ui_manage_admins_owner_global_and_local_scope()
     String owners = WE_Fake_LastCommand();
     WE_Test_Contains( "owners page lists first owner", owners, "\"[Owner] Owner\"" );
     WE_Test_Contains( "owners page lists second owner", owners, "\"[Owner] Owner2\"" );
-    WE_Test_NotContains( "owners page excludes configured operator", owners, "[Owner] Cfg" );
+    WE_Test_Contains( "owners page lists configured owner", owners, "[Owner] Cfg" );
     WE_Test_NotContains( "owners page excludes managed operator", owners, "[Owner] LocalAdmin" );
 
     AdminUITest_ClickToken( owner, AdminUITest_FindByAction( session, "owners", "back" ),
@@ -517,7 +518,7 @@ void test_admin_ui_manage_admins_owner_global_and_local_scope()
     String manage = WE_Fake_LastCommand();
     WE_Test_Contains( "manage admins title owner flow", manage, "mecu \"Manage admins 1/1\"" );
     WE_Test_Contains( "manage admins local label", manage, "[local] LocalAdmin" );
-    WE_Test_Contains( "manage admins config label", manage, "[Config] Cfg" );
+    WE_Test_Contains( "manage admins owner label", manage, "[Owner] Cfg" );
     WE_Test_Contains( "manage admins owner label", manage, "[Owner] Owner" );
     WE_Test_NotContains( "manage admins no engine label", manage, "[Engine]" );
 
@@ -680,10 +681,10 @@ void test_admin_grants_global_and_local_scopes()
     WE_Test_Assert( "removed global grant", WE_Operators_RemoveManagedScoped( both, true ) );
     WE_Test_Assert( "no grant remains", !WE_Operators_IsManaged( both ) );
 
-    we_operators.string = "76561198000020004";
+    we_owners.string = "76561198000020004";
     WE_Test_Assert( "config grant cannot be added as managed",
         WE_Operators_AddManagedScoped( "76561198000020004", "Cfg", "", false ) == WE_OPERATORS_ADD_EXISTS );
-    we_operators.string = "";
+    we_owners.string = "";
 }
 
 void test_admin_ui_bots_controls_and_pickers()
