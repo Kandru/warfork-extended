@@ -293,7 +293,7 @@ void test_stats_command_shows_card_and_validates_arguments()
     WE_Test_Contains( "stats card title", WE_Fake_Messages(), "Statistics - Alice" );
     WE_Test_Contains( "stats card combat value", WE_Fake_Messages(), "2.00" );
     GT_Command( client, "we_stats", "scope nonsense", 2 );
-    WE_Test_Contains( "invalid scope rejected", WE_Fake_Messages(), WE_STATS_USAGE );
+    WE_Test_Contains( "invalid scope rejected", WE_Fake_Messages(), WE_T( WE_I18N_STATS_USAGE ) );
     GT_Command( client, "we_statistics", "mode duel scope overall #1", 5 );
     WE_Test_Contains( "stats alias and rank lookup work", WE_Fake_Messages(), steam );
     we_feature_stats.integer = 0;

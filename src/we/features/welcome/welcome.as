@@ -18,14 +18,9 @@ void WE_Welcome_OnEnterGame( Client @client )
     String accent = WE_Theme_Color( "accent" );
     WE_PrintMsg( ent,
         WE_Theme_Prefix()
-        + WE_MSG_WELCOME_HEY
-        + WE_StripColors( client.name )
-        + body
-        + WE_MSG_WELCOME_TYPE
-        + accent
-        + WE_MSG_WELCOME_CMD
-        + body
-        + WE_MSG_WELCOME_SUFFIX );
+        + WE_T( WE_I18N_WELCOME, WE_StripColors( client.name ),
+            accent + "we_help" + body )
+        + "\n" );
 }
 
 void WE_Welcome_OnScoreEvent( Client @client, const String &score_event, const String &args )

@@ -12,7 +12,8 @@ void test_welcome_and_operator_announcements()
     before = weFakeMessages.length();
     GT_ScoreEvent( client, "enterGame", "" );
     WE_Test_Contains( "operator join announced", WE_Fake_Messages(), "Alice" );
-    WE_Test_Contains( "operator suffix", WE_Fake_Messages(), WE_MSG_OPANNOUNCE_SUFFIX );
+    WE_Test_Contains( "operator suffix", WE_StripColors( WE_Fake_Messages() ),
+        WE_T( WE_I18N_OPANNOUNCE, "Alice" ) );
 
     we_feature_welcome.integer = 0;
     uint count = weFakeMessages.length();
@@ -72,15 +73,16 @@ void test_nickname_spam_warns_then_bans()
     client.name = "NameB";
     WE_Fake_Advance( WE_NICKBAN_INTERVAL );
     GT_ThinkRules();
-    WE_Test_Contains( "first rename warned", WE_Fake_Messages(), WE_MSG_NICKBAN_WARN1 );
+    WE_Test_Contains( "first rename warned", WE_Fake_Messages(), WE_T( WE_I18N_NICKBAN_WARN1 ) );
     client.name = "NameC";
     WE_Fake_Advance( WE_NICKBAN_INTERVAL );
     GT_ThinkRules();
-    WE_Test_Contains( "second rename warned", WE_Fake_Messages(), WE_MSG_NICKBAN_WARN2 );
+    WE_Test_Contains( "second rename warned", WE_Fake_Messages(), WE_T( WE_I18N_NICKBAN_WARN2 ) );
     client.name = "NameD";
     WE_Fake_Advance( WE_NICKBAN_INTERVAL );
     GT_ThinkRules();
-    WE_Test_Contains( "third rename announced", WE_Fake_Messages(), WE_MSG_NICKBAN_PUBLIC_MID );
+    WE_Test_Contains( "third rename announced", WE_Fake_Messages(),
+        WE_T( WE_I18N_NICKBAN_PUBLIC, "NameD" ) );
     WE_Test_Contains( "third rename banned", WE_Fake_FSGet( WE_BanListPath() ), "ban_76561198000001020=" );
     WE_Test_Contains( "third rename kicked", WE_Fake_LastCommand(), "kick 0" );
 
@@ -190,7 +192,8 @@ void test_startmap_empty_pool_and_disabled()
     WE_Fake_AddMap( "wfdm1" );
     we_startmap_list.string = "missing";
     GT_ThinkRules();
-    WE_Test_Contains( "empty pool reports no map", WE_Fake_Printed(), WE_MSG_STARTMAP_NONE );
+    WE_Test_Contains( "empty pool reports no map", WE_Fake_Printed(),
+        "startmap: no installed maps in list" );
     WE_Test_EqualInt( "empty pool does not change map", WE_Fake_LastCommandCount(), 0 );
 }
 

@@ -5,17 +5,18 @@ bool WE_Cmd_Report( Client @client, const String &argsString, int argc )
 {
     if ( we_feature_report.integer != 1 )
     {
-        WE_Print( client, WE_MSG_REPORT_DISABLED );
+        WE_Print( client, WE_Theme_Color( "warn" )
+            + WE_T( WE_I18N_REPORT_DISABLED ) + "\n" );
         return true;
     }
 
     if ( argsString.getToken( 1 ).len() == 0 )
     {
-        WE_Print( client, WE_MSG_REPORT_USAGE );
+        WE_Print( client, WE_T( WE_I18N_REPORT_USAGE ) + "\n" );
         return true;
     }
 
-    Client @target = @WE_ClientFromArg( client, argsString, WE_MSG_REPORT_USAGE, true, true );
+    Client @target = @WE_ClientFromArg( client, argsString, WE_T( WE_I18N_REPORT_USAGE ), true, true );
     if ( @target == null )
         return true;
     if ( !WE_RequireNotSelf( client, target ) )
@@ -23,41 +24,42 @@ bool WE_Cmd_Report( Client @client, const String &argsString, int argc )
 
     if ( WE_Report_OnCooldown( client ) )
     {
-        WE_Print( client, WE_MSG_REPORT_COOLDOWN );
+        WE_Print( client, WE_Theme_Color( "warn" )
+            + WE_T( WE_I18N_REPORT_COOLDOWN ) + "\n" );
         return true;
     }
 
     String reason = WE_Trim( WE_SanitizeReason( WE_JoinArgs( argsString, 1, argc ) ) );
     if ( reason.len() == 0 )
     {
-        WE_Print( client, WE_MSG_REPORT_USAGE );
+        WE_Print( client, WE_T( WE_I18N_REPORT_USAGE ) + "\n" );
         return true;
     }
     if ( reason.len() < WE_REPORT_REASON_MIN_LEN )
     {
-        WE_Print( client, WE_MSG_REPORT_REASON_SHORT );
+        WE_Print( client, WE_Theme_Color( "warn" )
+            + WE_T( WE_I18N_REPORT_REASON_SHORT ) + "\n" );
         return true;
     }
 
     if ( !WE_Report_Add( client, target, reason ) )
     {
-        WE_Print( client, WE_MSG_REPORT_FAILED );
+        WE_Print( client, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_REPORT_FAILED ) + "\n" );
         return true;
     }
 
     WE_Reply reply;
-    reply.AddLine( WE_MSG_REPORT_FILED_PREFIX + WE_ClientDisplayName( target ) + WE_MSG_REPORT_FILED_SUFFIX );
-    reply.AddLine( WE_MSG_REPORT_REASON_PREFIX + reason );
-    reply.AddLine( WE_MSG_REPORT_REVIEW );
+    reply.AddLine( WE_Theme_Color( "success" )
+        + WE_T( WE_I18N_REPORT_FILED, WE_ClientDisplayName( target ) ) );
+    reply.AddLine( WE_T( WE_I18N_REPORT_REASON, reason ) );
+    reply.AddLine( WE_T( WE_I18N_REPORT_REVIEW ) );
     reply.Send( client );
 
     WE_PrintMsg( null,
-        WE_MSG_REPORT_CHAT_PREFIX
-        + WE_StripColors( client.name )
-        + WE_MSG_REPORT_CHAT_REPORTED
-        + WE_ClientDisplayName( target )
-        + WE_MSG_REPORT_CHAT_FOR
-        + reason
+        S_COLOR_YELLOW + "[WE] " + S_COLOR_WHITE
+        + WE_T( WE_I18N_REPORT_CHAT, WE_StripColors( client.name ),
+            WE_ClientDisplayName( target ), S_COLOR_CYAN + reason )
         + "\n" );
     return true;
 }
@@ -79,14 +81,9 @@ void WE_Report_OnKill( Client @attackerClient, const String &args )
     String body = WE_Theme_Color( "body" );
     String accent = WE_Theme_Color( "accent" );
     WE_Print( victim,
-        WE_MSG_REPORT_DEATH_HINT_PREFIX
-        + accent
-        + WE_MSG_REPORT_DEATH_HINT_CMD
-        + attackerClient.playerNum
-        + WE_MSG_REPORT_DEATH_HINT_REASON
-        + body
-        + WE_MSG_REPORT_DEATH_HINT_SUFFIX
-        + WE_StripColors( attackerClient.name )
+        WE_T( WE_I18N_REPORT_DEATH_HINT,
+            accent + "/report " + attackerClient.playerNum + body,
+            WE_StripColors( attackerClient.name ) )
         + "\n" );
 }
 
@@ -103,6 +100,6 @@ void WE_Report_OnScoreEvent( Client @client, const String &score_event, const St
 void WE_Report_Register()
 {
     WE_Hooks_AddScoreEventAfter( @WE_Report_OnScoreEvent );
-    WE_Cmds_AddEx( "we_report", "<userid> <reason>", "File a player report", false, @WE_Cmd_Report, "report" );
+    WE_Cmds_AddEx( "we_report", "<userid> <reason>", WE_I18N_CMD_REPORT_DESC, false, @WE_Cmd_Report, "report" );
     WE_Cmds_AddAlias( "report", @WE_Cmd_Report );
 }

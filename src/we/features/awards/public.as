@@ -3,15 +3,16 @@ void WE_Awards_AddCatalogTable( WE_Reply @reply )
     if ( @reply == null )
         return;
 
-    reply.AddTitle( WE_MSG_TITLE_AWARDS_AVAILABLE );
+    reply.AddTitle( WE_T( WE_I18N_TITLE_AWARDS_AVAILABLE ) );
     if ( weAwardCount <= 0 )
     {
-        reply.AddLine( WE_MSG_AWARDS_CATALOG_NONE );
+        reply.AddLine( WE_Theme_Color( "warn" ) + WE_T( WE_I18N_AWARDS_CATALOG_NONE ) );
         reply.AddLine( "" );
         return;
     }
 
-    reply.TableHeader4( "#Id", "Award", "Limit", "Description" );
+    reply.TableHeader4( WE_T( WE_I18N_COL_ID_LOWER ), WE_T( WE_I18N_COL_AWARD ),
+        WE_T( WE_I18N_COL_LIMIT ), WE_T( WE_I18N_COL_DESCRIPTION ) );
     for ( int i = 0; i < weAwardCount; i++ )
     {
         reply.TableAddRow();
@@ -23,8 +24,8 @@ void WE_Awards_AddCatalogTable( WE_Reply @reply )
     if ( weAwardLoadErrorCount > 0 )
     {
         reply.FlushTable();
-        reply.AddLine( S_COLOR_YELLOW + "Catalog issues: " + weAwardLoadErrorCount
-                       + " (see server log)." );
+        reply.AddLine( S_COLOR_YELLOW
+            + WE_T( WE_I18N_AWARDS_CATALOG_ISSUES, "" + weAwardLoadErrorCount ) );
     }
 }
 
@@ -32,7 +33,8 @@ bool WE_Cmd_Awards( Client @client, const String &argsString, int argc )
 {
     if ( we_feature_awards.integer != 1 )
     {
-        WE_Print( client, WE_MSG_AWARDS_DISABLED );
+        WE_Print( client, WE_Theme_Color( "warn" )
+            + WE_T( WE_I18N_AWARDS_DISABLED ) + "\n" );
         return true;
     }
 
@@ -42,8 +44,8 @@ bool WE_Cmd_Awards( Client @client, const String &argsString, int argc )
     String steamid = WE_SteamId( client );
     if ( steamid.len() == 0 )
     {
-        reply.AddTitle( WE_MSG_TITLE_AWARDS );
-        reply.AddLine( WE_MSG_AWARDS_NO_STEAM );
+        reply.AddTitle( WE_T( WE_I18N_TITLE_AWARDS ) );
+        reply.AddLine( WE_Theme_Color( "error" ) + WE_T( WE_I18N_AWARDS_NO_STEAM ) );
         reply.Send( client );
         return true;
     }
@@ -92,8 +94,8 @@ bool WE_Cmd_Awards( Client @client, const String &argsString, int argc )
 
     if ( found == 0 )
     {
-        reply.AddTitle( WE_MSG_TITLE_AWARDS );
-        reply.AddLine( WE_MSG_AWARDS_NONE );
+        reply.AddTitle( WE_T( WE_I18N_TITLE_AWARDS ) );
+        reply.AddLine( WE_Theme_Color( "warn" ) + WE_T( WE_I18N_AWARDS_NONE ) );
         reply.Send( client );
         return true;
     }
@@ -131,5 +133,5 @@ bool WE_Cmd_Awards( Client @client, const String &argsString, int argc )
 
 void WE_Awards_RegisterCmds()
 {
-    WE_Cmds_Add( "we_awards", "", "List available awards and your counts", false, @WE_Cmd_Awards );
+    WE_Cmds_Add( "we_awards", "", WE_I18N_CMD_AWARDS_DESC, false, @WE_Cmd_Awards );
 }

@@ -2,6 +2,7 @@
 
 Cvar we_enabled( "we_enabled", "1", 0 );
 Cvar we_debug( "we_debug", "0", 0 );
+Cvar we_language( "we_language", "en", 0 );
 Cvar we_pagination_page_size( "we_pagination_page_size", "10", 0 );
 Cvar we_owners( "we_owners", "", 0 );
 Cvar we_feature_banlist( "we_feature_banlist", "1", 0 );

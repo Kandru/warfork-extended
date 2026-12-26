@@ -1,8 +1,5 @@
 // Single admission gate for framework screens and instrumented native menus.
 
-const String WE_UI_MSG_ACTION_EXPIRED = "Menu action expired. Reopen the menu from its command.\n";
-const String WE_UI_MSG_ACTION_DENIED = "You do not have permission to use this menu.\n";
-
 void WE_UI_PrintLine( Client @client, const String &in text )
 {
     if ( @client == null || text.len() == 0 )
@@ -40,7 +37,7 @@ bool WE_UI_ProviderAuthorized( WE_UI_Provider @provider, Client @client, const S
     if ( !explainDenied )
         return false;
     if ( reason.len() == 0 )
-        reason = WE_UI_MSG_ACTION_DENIED;
+        reason = WE_T( WE_I18N_UI_ACTION_DENIED );
     WE_UI_PrintLine( client, reason );
     return false;
 }
@@ -171,7 +168,7 @@ bool WE_UI_ExecGameCommand( Client @client, const String &in command, const Stri
 void WE_UI_ActionExpired( Client @client, const String &in detail )
 {
     WE_UI_DebugAction( client, detail );
-    WE_Print( client, WE_UI_MSG_ACTION_EXPIRED );
+    WE_Print( client, WE_T( WE_I18N_UI_ACTION_EXPIRED ) + "\n" );
 }
 
 bool WE_UI_Cmd_Action( Client @client, const String &argsString, int argc )

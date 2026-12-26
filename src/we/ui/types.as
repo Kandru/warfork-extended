@@ -27,9 +27,12 @@ String WE_UI_PageTitle( const String &in base, int total, int page, int pages )
 {
     if ( total < 0 )
         total = 0;
-    String title = base + " (" + total + ( total == 1 ? " entry" : " entries" );
+    String count = "" + total;
+    String title = base + " (" + ( total == 1
+        ? WE_T( WE_I18N_UI_ENTRY_ONE, count )
+        : WE_T( WE_I18N_UI_ENTRY_MANY, count ) );
     if ( pages > 1 )
-        title += ", page " + page + "/" + pages;
+        title += WE_T( WE_I18N_UI_PAGE_SUFFIX, "" + page, "" + pages );
     return title + ")";
 }
 

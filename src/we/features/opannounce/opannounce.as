@@ -12,9 +12,9 @@ void WE_OpAnnounce_OnScoreEvent( Client @client, const String &score_event, cons
 
     WE_PrintMsg( null,
         WE_Theme_Prefix()
-        + WE_StripColors( client.name )
-        + WE_Theme_Color( "accent" )
-        + WE_MSG_OPANNOUNCE_SUFFIX );
+        + WE_T( WE_I18N_OPANNOUNCE,
+            WE_StripColors( client.name ) + WE_Theme_Color( "accent" ) )
+        + "\n" );
 }
 
 void WE_OpAnnounce_Register()

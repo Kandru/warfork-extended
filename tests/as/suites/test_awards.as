@@ -232,20 +232,20 @@ void test_award_commands_grant_remove_and_list()
 
     GT_Command( target, "we_awards", "", 0 );
     WE_Test_Contains( "awards command lists catalog", WE_Fake_Messages(), "Available awards" );
-    WE_Test_Contains( "awards command shows no awards", WE_Fake_Messages(), WE_MSG_AWARDS_NONE );
+    WE_Test_Contains( "awards command shows no awards", WE_Fake_Messages(), WE_T( WE_I18N_AWARDS_NONE ) );
 
     GT_Command( op, "we_awardGive", "1 daily", 2 );
-    WE_Test_Contains( "award give command confirmation", WE_Fake_Messages(), WE_MSG_AWARD_GIVE_DONE );
+    WE_Test_Contains( "award give command confirmation", WE_Fake_Messages(), WE_T( WE_I18N_AWARD_GIVE_DONE ) );
     WE_Test_EqualString( "award give increments lifetime", WE_UserGet( steam, WE_Awards_Key( "daily" ) ), "1" );
     GT_Command( op, "we_awardGive", "1 missing", 2 );
-    WE_Test_Contains( "unknown award rejected", WE_Fake_Messages(), WE_MSG_AWARD_UNKNOWN );
+    WE_Test_Contains( "unknown award rejected", WE_Fake_Messages(), WE_T( WE_I18N_AWARD_UNKNOWN ) );
     GT_Command( op, "we_awardRemove", "1 daily", 2 );
-    WE_Test_Contains( "award remove command confirmation", WE_Fake_Messages(), WE_MSG_AWARD_REMOVE_DONE );
+    WE_Test_Contains( "award remove command confirmation", WE_Fake_Messages(), WE_T( WE_I18N_AWARD_REMOVE_DONE ) );
     WE_Test_EqualString( "award remove decrements lifetime", WE_UserGet( steam, WE_Awards_Key( "daily" ) ), "" );
     GT_Command( op, "we_awardRemove", "1 daily", 2 );
-    WE_Test_Contains( "removing absent award reports none", WE_Fake_Messages(), WE_MSG_AWARD_REMOVE_NONE );
+    WE_Test_Contains( "removing absent award reports none", WE_Fake_Messages(), WE_T( WE_I18N_AWARD_REMOVE_NONE ) );
     GT_Command( op, "we_awardRemove", "1 missing", 2 );
-    WE_Test_Contains( "remove unknown award rejected", WE_Fake_Messages(), WE_MSG_AWARD_UNKNOWN );
+    WE_Test_Contains( "remove unknown award rejected", WE_Fake_Messages(), WE_T( WE_I18N_AWARD_UNKNOWN ) );
 
     GT_Command( op, "we_awardGive", "1 second", 2 );
     GT_Command( target, "we_awards", "", 0 );

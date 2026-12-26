@@ -202,7 +202,7 @@ void WE_BanList_PrintList( WE_Reply @reply )
             continue;
         if ( shown == 0 )
         {
-            reply.AddTitle( WE_MSG_TITLE_BANNED );
+            reply.AddTitle( WE_T( WE_I18N_TITLE_BANNED ) );
             WE_Reply_BeginPlayersTable( reply, false );
         }
         WE_Reply_AddOfflineRow( reply, i, weBanListUsername[i], weBanListClan[i],
@@ -210,5 +210,5 @@ void WE_BanList_PrintList( WE_Reply @reply )
         shown++;
     }
     if ( shown == 0 )
-        reply.AddLine( WE_MSG_UNBAN_NONE );
+        reply.AddLine( WE_T( WE_I18N_UNBAN_NONE ) );
 }

@@ -373,21 +373,21 @@ int WE_Awards_LimitFromName( const String &in name )
 String WE_Awards_LimitName( int limit )
 {
     if ( limit == WE_AWARD_LIMIT_ONCE )
-        return "once";
+        return WE_T( WE_I18N_AWARD_LIMIT_ONCE );
     if ( limit == WE_AWARD_LIMIT_ROUND )
-        return "round";
+        return WE_T( WE_I18N_AWARD_LIMIT_ROUND );
     if ( limit == WE_AWARD_LIMIT_SESSION )
-        return "session";
+        return WE_T( WE_I18N_AWARD_LIMIT_SESSION );
     if ( limit == WE_AWARD_LIMIT_HOUR )
-        return "hour";
+        return WE_T( WE_I18N_AWARD_LIMIT_HOUR );
     if ( limit == WE_AWARD_LIMIT_DAY )
-        return "day";
+        return WE_T( WE_I18N_AWARD_LIMIT_DAY );
     if ( limit == WE_AWARD_LIMIT_WEEK )
-        return "week";
+        return WE_T( WE_I18N_AWARD_LIMIT_WEEK );
     if ( limit == WE_AWARD_LIMIT_MONTH )
-        return "month";
+        return WE_T( WE_I18N_AWARD_LIMIT_MONTH );
     if ( limit == WE_AWARD_LIMIT_ALWAYS )
-        return "always";
+        return WE_T( WE_I18N_AWARD_LIMIT_ALWAYS );
     return "?";
 }
 

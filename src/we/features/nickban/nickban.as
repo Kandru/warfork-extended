@@ -64,20 +64,21 @@ void WE_NickBan_Think()
 
         if ( strikes == 1 )
         {
-            WE_PrintMsg( ent, WE_Theme_Prefix() + WE_MSG_NICKBAN_WARN1 );
+            WE_PrintMsg( ent, WE_Theme_Prefix() + WE_T( WE_I18N_NICKBAN_WARN1 ) + "\n" );
             continue;
         }
         if ( strikes == 2 )
         {
-            WE_PrintMsg( ent, WE_Theme_Prefix() + WE_MSG_NICKBAN_WARN2 );
+            WE_PrintMsg( ent, WE_Theme_Prefix() + WE_T( WE_I18N_NICKBAN_WARN2 ) + "\n" );
             continue;
         }
         if ( strikes < 3 )
             continue;
 
-        WE_PrintMsg( null, WE_Theme_Prefix() + WE_StripColors( name ) + WE_MSG_NICKBAN_PUBLIC_MID );
-        WE_BanList_Add( null, client, WE_MSG_NICKBAN_REASON );
-        WE_KickClient( client, WE_MSG_NICKBAN_REASON );
+        WE_PrintMsg( null, WE_Theme_Prefix()
+            + WE_T( WE_I18N_NICKBAN_PUBLIC, WE_StripColors( name ) ) + "\n" );
+        WE_BanList_Add( null, client, WE_T( WE_I18N_NICKBAN_REASON ) );
+        WE_KickClient( client, WE_T( WE_I18N_NICKBAN_REASON ) );
         weNickBanStrikes[i] = 0;
     }
 }

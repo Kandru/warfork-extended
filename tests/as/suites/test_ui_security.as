@@ -74,7 +74,7 @@ void test_ui_action_command_name_and_provider_auth()
     int before = WE_Fake_LastCommandCount();
     WE_UI_OpenRoot( user, "admin" );
     WE_Test_EqualInt( "non-operator cannot open admin menu", WE_Fake_LastCommandCount(), before );
-    WE_Test_Contains( "non-operator sees denial", WE_Fake_Messages(), WE_MSG_ADMIN_REQUIRED );
+    WE_Test_Contains( "non-operator sees denial", WE_Fake_Messages(), WE_T( WE_I18N_ADMIN_REQUIRED ) );
     WE_Test_Assert( "non-operator has no admin session", @WE_UI_SessionGet( user, false ) == null );
 
     // A forged token in the caller's own session must still be authorized at
@@ -89,7 +89,7 @@ void test_ui_action_command_name_and_provider_auth()
         GT_Command( user, WE_UI_ACTION_COMMAND, "" + forged.id, 1 );
         WE_Test_EqualInt( "forged admin token executes nothing",
             WE_Fake_LastCommandCount(), before );
-        WE_Test_Contains( "forged admin token denied", WE_Fake_Messages(), WE_MSG_ADMIN_REQUIRED );
+        WE_Test_Contains( "forged admin token denied", WE_Fake_Messages(), WE_T( WE_I18N_ADMIN_REQUIRED ) );
     }
 
     // Opening while privileged and then losing operator status must invalidate
@@ -105,7 +105,7 @@ void test_ui_action_command_name_and_provider_auth()
         GT_Command( admin, WE_UI_ACTION_COMMAND, "" + players.id, 1 );
         WE_Test_EqualInt( "revoked admin token executes nothing",
             WE_Fake_LastCommandCount(), before );
-        WE_Test_Contains( "revoked admin token denied", WE_Fake_Messages(), WE_MSG_ADMIN_REQUIRED );
+        WE_Test_Contains( "revoked admin token denied", WE_Fake_Messages(), WE_T( WE_I18N_ADMIN_REQUIRED ) );
     }
 }
 

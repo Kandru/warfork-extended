@@ -5,7 +5,7 @@
 
 bool WE_Cmd_Kick( Client @client, const String &argsString, int argc )
 {
-    Client @target = @WE_ClientFromArg( client, argsString, WE_MSG_KICK_USAGE, true, false );
+    Client @target = @WE_ClientFromArg( client, argsString, WE_T( WE_I18N_KICK_USAGE ), true, false );
     if ( @target == null )
         return true;
     if ( !WE_RequireNotSelf( client, target ) )
@@ -13,22 +13,23 @@ bool WE_Cmd_Kick( Client @client, const String &argsString, int argc )
 
     String reason = WE_SanitizeReason( WE_JoinArgs( argsString, 1, argc ) );
     if ( reason.len() == 0 )
-        reason = WE_MSG_NO_REASON;
+        reason = WE_T( WE_I18N_NO_REASON );
 
     WE_KickClient( target, reason );
-    WE_Print( client, WE_MSG_KICK_DONE );
+    WE_Print( client, WE_Theme_Color( "success" )
+        + WE_T( WE_I18N_KICK_DONE ) + "\n" );
     return true;
 }
 
 void WE_Cmd_Ban_PrintTargets( Client @client )
 {
     WE_Reply reply;
-    reply.AddLine( WE_MSG_BAN_USAGE );
+    reply.AddLine( WE_T( WE_I18N_BAN_USAGE ) );
     WE_Reply_AddPlayers( reply, true, false );
     if ( WE_RecentDisconnects_LoadListed() <= 0 )
     {
-        reply.AddTitle( WE_MSG_TITLE_RECENT );
-        reply.AddLine( WE_MSG_RECENT_DISCONNECTS_NONE );
+        reply.AddTitle( WE_T( WE_I18N_TITLE_RECENT ) );
+        reply.AddLine( WE_T( WE_I18N_RECENT_DISCONNECTS_NONE ) );
     }
     else
     {
@@ -41,14 +42,16 @@ bool WE_Cmd_Ban_ApplySteam( Client @client, const String &in steamid, const Stri
 {
     if ( !WE_ValidSteamId( steamid ) )
     {
-        WE_Print( client, WE_MSG_BAN_NO_STEAM );
+        WE_Print( client, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_BAN_NO_STEAM ) + "\n" );
         return true;
     }
 
     String actorSteam = WE_SteamId( client );
     if ( actorSteam.len() > 0 && actorSteam == steamid )
     {
-        WE_Print( client, WE_MSG_NO_SELF );
+        WE_Print( client, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_NO_SELF ) + "\n" );
         return true;
     }
 
@@ -65,23 +68,27 @@ bool WE_Cmd_Ban_ApplySteam( Client @client, const String &in steamid, const Stri
     int addResult = WE_BanList_AddSteam( client, steamid, name, clan, reason );
     if ( addResult == WE_BANLIST_ADD_FULL )
     {
-        WE_Print( client, WE_MSG_BAN_FULL );
+        WE_Print( client, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_BAN_FULL ) + "\n" );
         return true;
     }
     if ( addResult != WE_BANLIST_ADD_OK && addResult != WE_BANLIST_ADD_EXISTS )
     {
-        WE_Print( client, WE_MSG_STORAGE_FAILED );
+        WE_Print( client, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_STORAGE_FAILED ) + "\n" );
         return true;
     }
 
     Client @online = @WE_FindClientBySteamId( steamid );
     if ( @online != null )
     {
-        WE_Print( online, WE_MSG_BAN_NOTIFY_PREFIX + reason + "\n" );
+        WE_Print( online, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_BAN_NOTIFY, S_COLOR_WHITE + reason ) + "\n" );
         WE_KickClient( online, reason );
     }
 
-    WE_Print( client, WE_MSG_BAN_DONE );
+    WE_Print( client, WE_Theme_Color( "success" )
+            + WE_T( WE_I18N_BAN_DONE ) + "\n" );
     return true;
 }
 
@@ -91,7 +98,8 @@ bool WE_Cmd_Ban_ApplyClient( Client @client, Client @target, const String &in re
         return true;
     if ( WE_SteamId( target ).len() == 0 )
     {
-        WE_Print( client, WE_MSG_BAN_NO_STEAM );
+        WE_Print( client, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_BAN_NO_STEAM ) + "\n" );
         return true;
     }
 
@@ -99,18 +107,22 @@ bool WE_Cmd_Ban_ApplyClient( Client @client, Client @target, const String &in re
     int addResult = WE_BanList_Add( client, target, reason );
     if ( addResult == WE_BANLIST_ADD_FULL )
     {
-        WE_Print( client, WE_MSG_BAN_FULL );
+        WE_Print( client, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_BAN_FULL ) + "\n" );
         return true;
     }
     if ( addResult != WE_BANLIST_ADD_OK && addResult != WE_BANLIST_ADD_EXISTS )
     {
-        WE_Print( client, WE_MSG_STORAGE_FAILED );
+        WE_Print( client, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_STORAGE_FAILED ) + "\n" );
         return true;
     }
 
-    WE_Print( target, WE_MSG_BAN_NOTIFY_PREFIX + reason + "\n" );
+    WE_Print( target, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_BAN_NOTIFY, S_COLOR_WHITE + reason ) + "\n" );
     WE_KickClient( target, reason );
-    WE_Print( client, WE_MSG_BAN_DONE );
+    WE_Print( client, WE_Theme_Color( "success" )
+            + WE_T( WE_I18N_BAN_DONE ) + "\n" );
     return true;
 }
 
@@ -118,7 +130,8 @@ bool WE_Cmd_Ban( Client @client, const String &argsString, int argc )
 {
     if ( !WE_BanList_Enabled() )
     {
-        WE_Print( client, WE_MSG_BAN_DISABLED );
+        WE_Print( client, WE_Theme_Color( "warn" )
+            + WE_T( WE_I18N_BAN_DISABLED ) + "\n" );
         return true;
     }
 
@@ -131,7 +144,7 @@ bool WE_Cmd_Ban( Client @client, const String &argsString, int argc )
 
     String reason = WE_SanitizeReason( WE_JoinArgs( argsString, 1, argc ) );
     if ( reason.len() == 0 )
-        reason = WE_MSG_NO_REASON;
+        reason = WE_T( WE_I18N_NO_REASON );
 
     // Recent offline slot ids start at 900.
     if ( query.isNumerical() )
@@ -155,7 +168,7 @@ bool WE_Cmd_Ban( Client @client, const String &argsString, int argc )
     if ( WE_ClientQueryAmbiguous( query, true ) )
     {
         WE_Reply reply;
-        reply.AddLine( WE_MSG_PLAYER_AMBIGUOUS );
+        reply.AddLine( WE_Theme_Color( "error" ) + WE_T( WE_I18N_PLAYER_AMBIGUOUS ) );
         WE_Reply_AddPlayerMatches( reply, query, true, false );
         reply.Send( client );
         return true;
@@ -171,7 +184,7 @@ bool WE_Cmd_Ban( Client @client, const String &argsString, int argc )
     if ( steamAmbiguous )
     {
         WE_Reply reply;
-        reply.AddLine( WE_MSG_PLAYER_AMBIGUOUS );
+        reply.AddLine( WE_Theme_Color( "error" ) + WE_T( WE_I18N_PLAYER_AMBIGUOUS ) );
         WE_Reply_AddPlayerSteamMatches( reply, query, true, false );
         WE_Reply_AddRecentMatches( reply, query, false );
         reply.Send( client );
@@ -190,7 +203,7 @@ bool WE_Cmd_Ban( Client @client, const String &argsString, int argc )
     if ( WE_RecentDisconnects_QueryAmbiguousBy( query, true ) )
     {
         WE_Reply reply;
-        reply.AddLine( WE_MSG_PLAYER_AMBIGUOUS );
+        reply.AddLine( WE_Theme_Color( "error" ) + WE_T( WE_I18N_PLAYER_AMBIGUOUS ) );
         WE_Reply_AddRecentMatches( reply, query, true );
         reply.Send( client );
         return true;
@@ -208,7 +221,8 @@ bool WE_Cmd_Unban( Client @client, const String &argsString, int argc )
 {
     if ( !WE_BanList_Enabled() )
     {
-        WE_Print( client, WE_MSG_BAN_DISABLED );
+        WE_Print( client, WE_Theme_Color( "warn" )
+            + WE_T( WE_I18N_BAN_DISABLED ) + "\n" );
         return true;
     }
 
@@ -216,7 +230,7 @@ bool WE_Cmd_Unban( Client @client, const String &argsString, int argc )
     if ( argsString == "" || !argsString.getToken( 0 ).isNumerical() )
     {
         WE_Reply reply;
-        reply.AddLine( WE_MSG_UNBAN_USAGE );
+        reply.AddLine( WE_T( WE_I18N_UNBAN_USAGE ) );
         WE_BanList_PrintList( reply );
         reply.Send( client );
         return true;
@@ -225,16 +239,19 @@ bool WE_Cmd_Unban( Client @client, const String &argsString, int argc )
     int index = argsString.getToken( 0 ).toInt();
     if ( index < 0 || index >= weBanListCount || weBanListSteamId[index].len() == 0 )
     {
-        WE_Print( client, WE_MSG_UNBAN_BAD_INDEX );
+        WE_Print( client, WE_Theme_Color( "error" )
+        + WE_T( WE_I18N_UNBAN_BAD_INDEX ) + "\n" );
         return true;
     }
 
     if ( !WE_BanList_RemoveIndex( index ) )
     {
-        WE_Print( client, WE_MSG_STORAGE_FAILED );
+        WE_Print( client, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_STORAGE_FAILED ) + "\n" );
         return true;
     }
-    WE_Print( client, WE_MSG_UNBAN_DONE );
+    WE_Print( client, WE_Theme_Color( "success" )
+        + WE_T( WE_I18N_UNBAN_DONE ) + "\n" );
     return true;
 }
 
@@ -242,17 +259,19 @@ bool WE_Cmd_WeaponGive( Client @client, const String &argsString, int argc )
 {
     if ( we_feature_weapon.integer != 1 )
     {
-        WE_Print( client, WE_MSG_WEAPON_DISABLED );
+        WE_Print( client, WE_Theme_Color( "warn" )
+            + WE_T( WE_I18N_WEAPON_DISABLED ) + "\n" );
         return true;
     }
 
     Client @target = null;
     Item @item = null;
-    if ( !WE_Weapon_ParseArgs( client, argsString, argc, WE_MSG_WEAPON_GIVE_USAGE, target, item ) )
+    if ( !WE_Weapon_ParseArgs( client, argsString, argc, WE_T( WE_I18N_WEAPON_GIVE_USAGE ), target, item ) )
         return true;
 
     WE_Weapon_Give( target, item );
-    WE_Print( client, WE_MSG_WEAPON_GIVE_DONE );
+    WE_Print( client, WE_Theme_Color( "success" )
+        + WE_T( WE_I18N_WEAPON_GIVE_DONE ) + "\n" );
     return true;
 }
 
@@ -260,17 +279,19 @@ bool WE_Cmd_WeaponRemove( Client @client, const String &argsString, int argc )
 {
     if ( we_feature_weapon.integer != 1 )
     {
-        WE_Print( client, WE_MSG_WEAPON_DISABLED );
+        WE_Print( client, WE_Theme_Color( "warn" )
+            + WE_T( WE_I18N_WEAPON_DISABLED ) + "\n" );
         return true;
     }
 
     Client @target = null;
     Item @item = null;
-    if ( !WE_Weapon_ParseArgs( client, argsString, argc, WE_MSG_WEAPON_REMOVE_USAGE, target, item ) )
+    if ( !WE_Weapon_ParseArgs( client, argsString, argc, WE_T( WE_I18N_WEAPON_REMOVE_USAGE ), target, item ) )
         return true;
 
     WE_Weapon_Remove( target, item );
-    WE_Print( client, WE_MSG_WEAPON_REMOVE_DONE );
+    WE_Print( client, WE_Theme_Color( "success" )
+        + WE_T( WE_I18N_WEAPON_REMOVE_DONE ) + "\n" );
     return true;
 }
 
@@ -278,16 +299,18 @@ bool WE_Cmd_WeaponStrip( Client @client, const String &argsString, int argc )
 {
     if ( we_feature_weapon.integer != 1 )
     {
-        WE_Print( client, WE_MSG_WEAPON_DISABLED );
+        WE_Print( client, WE_Theme_Color( "warn" )
+            + WE_T( WE_I18N_WEAPON_DISABLED ) + "\n" );
         return true;
     }
 
-    Client @target = @WE_ClientFromArg( client, argsString, WE_MSG_WEAPON_STRIP_USAGE, true, true );
+    Client @target = @WE_ClientFromArg( client, argsString, WE_T( WE_I18N_WEAPON_STRIP_USAGE ), true, true );
     if ( @target == null )
         return true;
 
     WE_Weapon_Strip( target );
-    WE_Print( client, WE_MSG_WEAPON_STRIP_DONE );
+    WE_Print( client, WE_Theme_Color( "success" )
+        + WE_T( WE_I18N_WEAPON_STRIP_DONE ) + "\n" );
     return true;
 }
 
@@ -295,22 +318,26 @@ bool WE_Cmd_Respawn( Client @client, const String &argsString, int argc )
 {
     if ( we_feature_respawn.integer != 1 )
     {
-        WE_Print( client, WE_MSG_RESPAWN_DISABLED );
+        WE_Print( client, WE_Theme_Color( "warn" )
+            + WE_T( WE_I18N_RESPAWN_DISABLED ) + "\n" );
         return true;
     }
 
-    Client @target = @WE_ClientFromArg( client, argsString, WE_MSG_RESPAWN_USAGE, true, true );
+    Client @target = @WE_ClientFromArg( client, argsString, WE_T( WE_I18N_RESPAWN_USAGE ), true, true );
     if ( @target == null )
         return true;
 
     if ( !WE_Respawn_Apply( target ) )
     {
-        WE_Print( client, WE_MSG_RESPAWN_SPECTATOR );
+        WE_Print( client, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_RESPAWN_SPECTATOR ) + "\n" );
         return true;
     }
 
-    WE_Print( target, WE_MSG_RESPAWN_NOTIFY );
-    WE_Print( client, WE_MSG_RESPAWN_DONE );
+    WE_Print( target, WE_Theme_Color( "warn" )
+        + WE_T( WE_I18N_RESPAWN_NOTIFY ) + "\n" );
+    WE_Print( client, WE_Theme_Color( "success" )
+        + WE_T( WE_I18N_RESPAWN_DONE ) + "\n" );
     return true;
 }
 
@@ -318,7 +345,8 @@ bool WE_Cmd_ChangeTeam( Client @client, const String &argsString, int argc )
 {
     if ( we_feature_changeteam.integer != 1 )
     {
-        WE_Print( client, WE_MSG_CHANGETEAM_DISABLED );
+        WE_Print( client, WE_Theme_Color( "warn" )
+            + WE_T( WE_I18N_CHANGETEAM_DISABLED ) + "\n" );
         return true;
     }
 
@@ -330,7 +358,7 @@ bool WE_Cmd_ChangeTeam( Client @client, const String &argsString, int argc )
         return true;
     }
 
-    Client @target = @WE_ClientFromArg( client, argsString, WE_MSG_CHANGETEAM_USAGE, true, true );
+    Client @target = @WE_ClientFromArg( client, argsString, WE_T( WE_I18N_CHANGETEAM_USAGE ), true, true );
     if ( @target == null )
     {
         WE_Reply reply;
@@ -351,14 +379,17 @@ bool WE_Cmd_ChangeTeam( Client @client, const String &argsString, int argc )
     int result = WE_ChangeTeam_Apply( target, teamId );
     if ( result == WE_CHANGETEAM_SAME )
     {
-        WE_Print( client, WE_MSG_CHANGETEAM_SAME );
+        WE_Print( client, WE_Theme_Color( "warn" )
+            + WE_T( WE_I18N_CHANGETEAM_SAME ) + "\n" );
         return true;
     }
     if ( result != WE_CHANGETEAM_OK )
         return true;
 
-    WE_Print( target, WE_MSG_CHANGETEAM_NOTIFY );
-    WE_Print( client, WE_MSG_CHANGETEAM_DONE );
+    WE_Print( target, WE_Theme_Color( "warn" )
+        + WE_T( WE_I18N_CHANGETEAM_NOTIFY ) + "\n" );
+    WE_Print( client, WE_Theme_Color( "success" )
+        + WE_T( WE_I18N_CHANGETEAM_DONE ) + "\n" );
     return true;
 }
 
@@ -366,34 +397,38 @@ bool WE_Cmd_AwardGive( Client @client, const String &argsString, int argc )
 {
     if ( we_feature_awards.integer != 1 )
     {
-        WE_Print( client, WE_MSG_AWARDS_DISABLED );
+        WE_Print( client, WE_Theme_Color( "warn" )
+            + WE_T( WE_I18N_AWARDS_DISABLED ) + "\n" );
         return true;
     }
 
-    Client @target = @WE_ClientFromArg( client, argsString, WE_MSG_AWARD_GIVE_USAGE, true, true );
+    Client @target = @WE_ClientFromArg( client, argsString, WE_T( WE_I18N_AWARD_GIVE_USAGE ), true, true );
     if ( @target == null )
         return true;
 
     String id = argsString.getToken( 1 );
     if ( id.len() == 0 )
     {
-        WE_Print( client, WE_MSG_AWARD_GIVE_USAGE );
+        WE_Print( client, WE_T( WE_I18N_AWARD_GIVE_USAGE ) + "\n" );
         return true;
     }
 
     int result = WE_Awards_AdminGrant( target, id );
     if ( result == WE_AWARD_ADMIN_NO_STEAM )
     {
-        WE_Print( client, WE_MSG_AWARDS_NO_STEAM );
+        WE_Print( client, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_AWARDS_NO_STEAM ) + "\n" );
         return true;
     }
     if ( result != WE_AWARD_ADMIN_OK )
     {
-        WE_Print( client, WE_MSG_AWARD_UNKNOWN );
+        WE_Print( client, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_AWARD_UNKNOWN ) + "\n" );
         return true;
     }
 
-    WE_Print( client, WE_MSG_AWARD_GIVE_DONE );
+    WE_Print( client, WE_Theme_Color( "success" )
+        + WE_T( WE_I18N_AWARD_GIVE_DONE ) + "\n" );
     return true;
 }
 
@@ -401,41 +436,46 @@ bool WE_Cmd_AwardRemove( Client @client, const String &argsString, int argc )
 {
     if ( we_feature_awards.integer != 1 )
     {
-        WE_Print( client, WE_MSG_AWARDS_DISABLED );
+        WE_Print( client, WE_Theme_Color( "warn" )
+            + WE_T( WE_I18N_AWARDS_DISABLED ) + "\n" );
         return true;
     }
 
-    Client @target = @WE_ClientFromArg( client, argsString, WE_MSG_AWARD_REMOVE_USAGE, true, true );
+    Client @target = @WE_ClientFromArg( client, argsString, WE_T( WE_I18N_AWARD_REMOVE_USAGE ), true, true );
     if ( @target == null )
         return true;
 
     String id = argsString.getToken( 1 );
     if ( id.len() == 0 )
     {
-        WE_Print( client, WE_MSG_AWARD_REMOVE_USAGE );
+        WE_Print( client, WE_T( WE_I18N_AWARD_REMOVE_USAGE ) + "\n" );
         return true;
     }
 
     int result = WE_Awards_AdminRemove( target, id );
     if ( result == WE_AWARD_ADMIN_NO_STEAM )
     {
-        WE_Print( client, WE_MSG_AWARDS_NO_STEAM );
+        WE_Print( client, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_AWARDS_NO_STEAM ) + "\n" );
         return true;
     }
     if ( result == WE_AWARD_ADMIN_UNKNOWN )
     {
-        WE_Print( client, WE_MSG_AWARD_UNKNOWN );
+        WE_Print( client, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_AWARD_UNKNOWN ) + "\n" );
         return true;
     }
     if ( result == WE_AWARD_ADMIN_NONE )
     {
-        WE_Print( client, WE_MSG_AWARD_REMOVE_NONE );
+        WE_Print( client, WE_Theme_Color( "warn" )
+            + WE_T( WE_I18N_AWARD_REMOVE_NONE ) + "\n" );
         return true;
     }
     if ( result != WE_AWARD_ADMIN_OK )
         return true;
 
-    WE_Print( client, WE_MSG_AWARD_REMOVE_DONE );
+    WE_Print( client, WE_Theme_Color( "success" )
+        + WE_T( WE_I18N_AWARD_REMOVE_DONE ) + "\n" );
     return true;
 }
 
@@ -443,7 +483,8 @@ bool WE_Cmd_AdminMenu( Client @client, const String &argsString, int argc )
 {
     if ( !WE_IsOperator( client ) )
     {
-        WE_Print( client, WE_MSG_ADMIN_REQUIRED );
+        WE_Print( client, WE_Theme_Color( "error" )
+            + WE_T( WE_I18N_ADMIN_REQUIRED ) + "\n" );
         return true;
     }
     WE_UI_OpenRoot( client, "admin" );
@@ -460,16 +501,16 @@ bool WE_Cmd_Users( Client @client, const String &argsString, int argc )
 
 void WE_Admin_Register()
 {
-    WE_Cmds_Add( "we_users", "", "List connected players", true, @WE_Cmd_Users );
-    WE_Cmds_Add( "we_kick", "<userid> [reason]", "Kick a player", true, @WE_Cmd_Kick );
-    WE_Cmds_Add( "we_ban", "<userid|name|steam_id> [reason]", "Ban a player", true, @WE_Cmd_Ban );
-    WE_Cmds_Add( "we_unban", "[index]", "Unban a player", true, @WE_Cmd_Unban );
-    WE_Cmds_Add( "we_weaponGive", "<userid> <weaponid>", "Give an item", true, @WE_Cmd_WeaponGive );
-    WE_Cmds_Add( "we_weaponRemove", "<userid> <weaponid>", "Remove an item", true, @WE_Cmd_WeaponRemove );
-    WE_Cmds_Add( "we_weaponStrip", "<userid>", "Strip all weapons and ammo", true, @WE_Cmd_WeaponStrip );
-    WE_Cmds_Add( "we_respawn", "<userid>", "Force-respawn a player", true, @WE_Cmd_Respawn );
-    WE_Cmds_Add( "we_changeteam", "<userid> <team>", "Move player to a team", true, @WE_Cmd_ChangeTeam );
-    WE_Cmds_Add( "we_awardGive", "<userid> <award_id>", "Grant a catalog award", true, @WE_Cmd_AwardGive );
-    WE_Cmds_Add( "we_awardRemove", "<userid> <award_id>", "Remove one award count", true, @WE_Cmd_AwardRemove );
-    WE_Cmds_Add( "we_admin", "", "Open the operator menu", true, @WE_Cmd_AdminMenu );
+    WE_Cmds_Add( "we_users", "", WE_I18N_CMD_USERS_DESC, true, @WE_Cmd_Users );
+    WE_Cmds_Add( "we_kick", "<userid> [reason]", WE_I18N_CMD_KICK_DESC, true, @WE_Cmd_Kick );
+    WE_Cmds_Add( "we_ban", "<userid|name|steam_id> [reason]", WE_I18N_CMD_BAN_DESC, true, @WE_Cmd_Ban );
+    WE_Cmds_Add( "we_unban", "[index]", WE_I18N_CMD_UNBAN_DESC, true, @WE_Cmd_Unban );
+    WE_Cmds_Add( "we_weaponGive", "<userid> <weaponid>", WE_I18N_CMD_WEAPON_GIVE_DESC, true, @WE_Cmd_WeaponGive );
+    WE_Cmds_Add( "we_weaponRemove", "<userid> <weaponid>", WE_I18N_CMD_WEAPON_REMOVE_DESC, true, @WE_Cmd_WeaponRemove );
+    WE_Cmds_Add( "we_weaponStrip", "<userid>", WE_I18N_CMD_WEAPON_STRIP_DESC, true, @WE_Cmd_WeaponStrip );
+    WE_Cmds_Add( "we_respawn", "<userid>", WE_I18N_CMD_RESPAWN_DESC, true, @WE_Cmd_Respawn );
+    WE_Cmds_Add( "we_changeteam", "<userid> <team>", WE_I18N_CMD_CHANGETEAM_DESC, true, @WE_Cmd_ChangeTeam );
+    WE_Cmds_Add( "we_awardGive", "<userid> <award_id>", WE_I18N_CMD_AWARD_GIVE_DESC, true, @WE_Cmd_AwardGive );
+    WE_Cmds_Add( "we_awardRemove", "<userid> <award_id>", WE_I18N_CMD_AWARD_REMOVE_DESC, true, @WE_Cmd_AwardRemove );
+    WE_Cmds_Add( "we_admin", "", WE_I18N_CMD_ADMIN_DESC, true, @WE_Cmd_AdminMenu );
 }

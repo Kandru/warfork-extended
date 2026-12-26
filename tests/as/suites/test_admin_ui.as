@@ -210,7 +210,7 @@ void test_admin_ui_bans_active_sorted_format_and_confirm()
     if ( @confirmToken != null )
         staleConfirmId = "" + confirmToken.id;
     AdminUITest_ClickToken( op, @confirmToken, "confirm unban" );
-    WE_Test_Contains( "unban done message", WE_Fake_Messages(), WE_MSG_UNBAN_DONE );
+    WE_Test_Contains( "unban done message", WE_Fake_Messages(), WE_T( WE_I18N_UNBAN_DONE ) );
     WE_Test_Contains( "unban refreshes count", WE_Fake_LastCommand(), "mecu \"Bans (7 entries)\"" );
     WE_Test_NotContains( "unban removed record", WE_Fake_FSGet( WE_BanListPath() ), "ban_" + newest + "=" );
     String nextNewestLabel = WE_FormatUnixDate( 1690000800 ) + " - P8";
@@ -218,7 +218,7 @@ void test_admin_ui_bans_active_sorted_format_and_confirm()
 
     WE_Fake_Advance( 500 );
     GT_Command( op, WE_UI_ACTION_COMMAND, staleConfirmId, 1 );
-    WE_Test_Contains( "stale confirm reports gone", WE_Fake_Messages(), WE_MSG_UNBAN_GONE );
+    WE_Test_Contains( "stale confirm reports gone", WE_Fake_Messages(), WE_T( WE_I18N_UNBAN_GONE ) );
 }
 
 void test_admin_ui_admin_grant_persist_and_remove()
@@ -300,7 +300,7 @@ void test_admin_ui_admin_grant_persist_and_remove()
         "reselect local scope" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmaddadmin", "confirm" ),
         "confirm add admin" );
-    WE_Test_Contains( "grant message", WE_Fake_Messages(), WE_MSG_ADMIN_GRANTED );
+    WE_Test_Contains( "grant message", WE_Fake_Messages(), WE_T( WE_I18N_ADMIN_GRANTED ) );
     WE_Test_Contains( "stored admin record", WE_Fake_FSGet( WE_OperatorsLocalPath() ), "admin_" + targetId + "=" );
     WE_Test_Assert( "target becomes managed admin", WE_Operators_IsManaged( targetId ) );
     WE_Test_Assert( "target becomes operator", WE_IsOperator( target ) );
@@ -326,7 +326,7 @@ void test_admin_ui_admin_grant_persist_and_remove()
         "reopen remove admin" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmremoveadmin", "confirm" ),
         "confirm remove admin" );
-    WE_Test_Contains( "remove message", WE_Fake_Messages(), WE_MSG_ADMIN_REMOVED );
+    WE_Test_Contains( "remove message", WE_Fake_Messages(), WE_T( WE_I18N_ADMIN_REMOVED ) );
     WE_Test_NotContains( "removed admin key gone", WE_Fake_FSGet( WE_OperatorsLocalPath() ), "admin_" + targetId + "=" );
     WE_Test_Assert( "target no longer managed", !WE_Operators_IsManaged( targetId ) );
     WE_Test_Assert( "target no longer operator", !WE_IsOperator( target ) );
@@ -346,7 +346,7 @@ void test_admin_ui_settings_reflect_all_and_edit_runtime()
     WE_Test_Contains( "root lists settings", root, "\"Settings\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "root", "settings" ), "open settings" );
     String settings = WE_Fake_LastCommand();
-    WE_Test_Contains( "settings page title", settings, "mecu \"Settings (29 entries, page 1/5)\"" );
+    WE_Test_Contains( "settings page title", settings, "mecu \"Settings (30 entries, page 1/5)\"" );
     WE_Test_Contains( "settings shows master switch", settings, "\"Framework enabled: On\"" );
     WE_Test_Contains( "settings shows debug", settings, "\"Debug prints: Off\"" );
     WE_Test_Contains( "settings shows page size", settings, "\"Page size: 10\"" );
@@ -354,20 +354,20 @@ void test_admin_ui_settings_reflect_all_and_edit_runtime()
     WE_Test_Contains( "settings has next page", settings, "\"Next page\"" );
     WE_Test_Contains( "settings has back", settings, "\"Back\"" );
 
-    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "setting 3" ),
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "setting 4" ),
         "open ban list setting" );
     WE_Test_Contains( "setting detail shows value", WE_Fake_LastCommand(), "mecu \"Ban list: On\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "setting", "toggleSetting" ),
         "toggle ban list" );
     WE_Test_EqualInt( "toggle updates cvar", we_feature_banlist.integer, 0 );
-    WE_Test_Contains( "toggle reports session update", WE_Fake_Messages(), WE_MSG_SETTING_UPDATED );
+    WE_Test_Contains( "toggle reports session update", WE_Fake_Messages(), WE_T( WE_I18N_SETTING_UPDATED ) );
     WE_Test_Contains( "detail reflects off", WE_Fake_LastCommand(), "mecu \"Ban list: Off\"" );
     WE_Test_Contains( "detail offers turn on", WE_Fake_LastCommand(), "\"Turn on\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "setting", "back" ),
         "back from ban list setting" );
     WE_Test_Contains( "settings list reflects off", WE_Fake_LastCommand(), "\"Ban list: Off\"" );
 
-    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "setting 2" ),
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "setting 3" ),
         "open page size setting" );
     WE_Test_Contains( "numeric detail shows value", WE_Fake_LastCommand(), "mecu \"Page size: 10\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "setting", "decSetting" ),
@@ -386,8 +386,8 @@ void test_admin_ui_settings_reflect_all_and_edit_runtime()
         "settings page 2" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "next" ),
         "settings page 3" );
-    WE_Test_Contains( "settings page 3 title", WE_Fake_LastCommand(), "mecu \"Settings (29 entries, page 3/5)\"" );
-    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "setting 18" ),
+    WE_Test_Contains( "settings page 3 title", WE_Fake_LastCommand(), "mecu \"Settings (30 entries, page 3/5)\"" );
+    AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "setting 19" ),
         "open clan tag setting" );
     WE_Test_Contains( "text detail shows cleaned value", WE_Fake_LastCommand(),
         "mecu \"Operator clan tag: Kandru\"" );
@@ -399,7 +399,7 @@ void test_admin_ui_settings_reflect_all_and_edit_runtime()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "setting", "back" ),
         "back from text setting" );
     WE_Test_Contains( "detail back preserves settings page", WE_Fake_LastCommand(),
-        "mecu \"Settings (29 entries, page 3/5)\"" );
+        "mecu \"Settings (30 entries, page 3/5)\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "settings", "back" ),
         "back from settings" );
     WE_Test_NotContains( "disabled ban list hidden on root", WE_Fake_LastCommand(), "Banned players" );
@@ -439,7 +439,7 @@ void test_admin_ui_admin_readonly_self_guard_and_storage_failures()
         "open self removal" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmremoveadmin", "confirm" ),
         "confirm self removal" );
-    WE_Test_Contains( "self admin removal refused", WE_Fake_Messages(), WE_MSG_NO_SELF );
+    WE_Test_Contains( "self admin removal refused", WE_Fake_Messages(), WE_T( WE_I18N_NO_SELF ) );
     WE_Test_Contains( "self admin record retained", WE_Fake_FSGet( WE_OperatorsLocalPath() ),
         "admin_" + opid + "=" );
 
@@ -454,7 +454,7 @@ void test_admin_ui_admin_readonly_self_guard_and_storage_failures()
     WE_Fake_FSFailWritesFor( WE_OperatorsLocalPath() );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmaddadmin", "confirm" ),
         "confirm failing add" );
-    WE_Test_Contains( "add failure reports storage", WE_Fake_Messages(), WE_MSG_STORAGE_FAILED );
+    WE_Test_Contains( "add failure reports storage", WE_Fake_Messages(), WE_T( WE_I18N_STORAGE_FAILED ) );
     WE_Test_Assert( "failed add leaves target non-operator", !WE_IsOperator( target ) );
     WE_Test_NotContains( "failed add leaves no key", WE_Fake_FSGet( WE_OperatorsLocalPath() ),
         "admin_" + targetId + "=" );
@@ -545,7 +545,7 @@ void test_admin_ui_manage_admins_owner_global_and_local_scope()
         "mecu \"Add global admin [red] GlobalGuy?\"" );
     AdminUITest_ClickToken( owner, AdminUITest_FindByAction( session, "confirmaddadmin", "confirm" ),
         "confirm global grant" );
-    WE_Test_Contains( "global grant message", WE_Fake_Messages(), WE_MSG_ADMIN_GRANTED );
+    WE_Test_Contains( "global grant message", WE_Fake_Messages(), WE_T( WE_I18N_ADMIN_GRANTED ) );
     WE_Test_Contains( "global grant stored globally", WE_Fake_FSGet( WE_OperatorsGlobalPath() ),
         "admin_" + globalId + "=" );
     WE_Test_NotContains( "global grant not stored locally", WE_Fake_FSGet( WE_OperatorsLocalPath() ),
@@ -595,7 +595,7 @@ void test_admin_ui_manage_admins_owner_global_and_local_scope()
     AdminUITest_ClickToken( localAdmin,
         AdminUITest_FindByAction( localSession, "confirmaddadmin", "confirm" ),
         "confirm local grant" );
-    WE_Test_Contains( "local grant message", WE_Fake_Messages(), WE_MSG_ADMIN_GRANTED );
+    WE_Test_Contains( "local grant message", WE_Fake_Messages(), WE_T( WE_I18N_ADMIN_GRANTED ) );
     WE_Test_Contains( "local grant stored locally", WE_Fake_FSGet( WE_OperatorsLocalPath() ),
         "admin_" + localId + "=" );
     WE_Test_Contains( "manage admins shows local target label", WE_Fake_LastCommand(),
@@ -714,16 +714,16 @@ void test_admin_ui_bots_controls_and_pickers()
 
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "addbot" ), "add bot" );
     WE_Test_EqualInt( "add increases count", weBotsNumBots.integer, 3 );
-    WE_Test_Contains( "add reports adding", WE_Fake_Messages(), WE_MSG_BOTS_ADDED );
+    WE_Test_Contains( "add reports adding", WE_Fake_Messages(), WE_T( WE_I18N_BOTS_ADDED ) );
     WE_Test_Contains( "add redraws new count", WE_Fake_LastCommand(), "Bots 2 active, 3 requested" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "removebot" ), "remove bot" );
     WE_Test_EqualInt( "remove decreases count", weBotsNumBots.integer, 2 );
-    WE_Test_Contains( "remove reports removing", WE_Fake_Messages(), WE_MSG_BOTS_REMOVED );
+    WE_Test_Contains( "remove reports removing", WE_Fake_Messages(), WE_T( WE_I18N_BOTS_REMOVED ) );
 
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "toggleDummy" ), "toggle dummy" );
     WE_Test_EqualInt( "dummy enabled", weBotsDummy.integer, 1 );
     WE_Test_Contains( "dummy row reflects state", WE_Fake_LastCommand(), "\"Dummy bots: On\"" );
-    WE_Test_Contains( "dummy message", WE_Fake_Messages(), WE_MSG_BOTS_DUMMY_ON );
+    WE_Test_Contains( "dummy message", WE_Fake_Messages(), WE_T( WE_I18N_BOTS_DUMMY_ON ) );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "toggleDummy" ), "toggle dummy off" );
     WE_Test_EqualInt( "dummy disabled", weBotsDummy.integer, 0 );
 
@@ -734,7 +734,8 @@ void test_admin_ui_bots_controls_and_pickers()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "botskill", "botskill 2" ), "set hard" );
     WE_Test_EqualInt( "difficulty cvar updated", weBotsSkill.integer, 2 );
     WE_Test_Contains( "difficulty selection reflected", WE_Fake_LastCommand(), "\"Hard (current)\"" );
-    WE_Test_Contains( "difficulty message", WE_Fake_Messages(), WE_MSG_BOTS_SKILL_PREFIX + "Hard" );
+    WE_Test_Contains( "difficulty message", WE_StripColors( WE_Fake_Messages() ),
+        WE_T( WE_I18N_BOTS_SKILL, "Hard" ) );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "botskill", "back" ), "difficulty back" );
     WE_Test_Contains( "bots shows selected difficulty", WE_Fake_LastCommand(), "\"Difficulty: Hard\"" );
 
@@ -749,8 +750,8 @@ void test_admin_ui_bots_controls_and_pickers()
         "select Rock" );
     WE_Test_EqualInt( "personality cvar updated", weBotsPersonality.integer, 1 );
     WE_Test_Contains( "personality selection reflected", WE_Fake_LastCommand(), "\"Rock (current)\"" );
-    WE_Test_Contains( "personality message", WE_Fake_Messages(),
-        WE_MSG_BOTS_PERSONALITY_PREFIX + "Rock" );
+    WE_Test_Contains( "personality message", WE_StripColors( WE_Fake_Messages() ),
+        WE_T( WE_I18N_BOTS_PERSONALITY, "Rock" ) );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "botpersonality", "next" ),
         "personality page 2" );
     WE_Test_Contains( "personality second page", WE_Fake_LastCommand(), "mecu \"Bot personality (14 entries, page 2/2)\"" );
@@ -775,7 +776,7 @@ void test_admin_ui_bots_controls_and_pickers()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "respawnMenu" ), "reopen respawn" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmrespawnbots", "confirm" ),
         "confirm respawn" );
-    WE_Test_Contains( "respawn reports count", WE_Fake_Messages(), WE_MSG_BOTS_RESPAWN_PREFIX + "2" );
+    WE_Test_Contains( "respawn reports count", WE_Fake_Messages(), WE_T( WE_I18N_BOTS_RESPAWN, "2" ) );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "back" ), "bots back" );
     WE_Test_Contains( "bots back returns to root", WE_Fake_LastCommand(), "mecu \"Admin\"" );
 }
@@ -796,7 +797,7 @@ void test_admin_ui_bots_fixed_full_and_domain_edges()
     WE_Test_Contains( "fixed title", WE_Fake_LastCommand(), "mecu \"Bots 1 (gametype-controlled)\"" );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "addbot" ), "fixed add" );
     WE_Test_EqualInt( "fixed add does not touch g_numbots", weBotsNumBots.integer, 5 );
-    WE_Test_Contains( "fixed add explains owner", WE_Fake_Messages(), WE_MSG_BOTS_FIXED );
+    WE_Test_Contains( "fixed add explains owner", WE_Fake_Messages(), WE_T( WE_I18N_BOTS_FIXED ) );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "removebot" ), "fixed remove" );
     WE_Test_EqualInt( "fixed remove does not touch g_numbots", weBotsNumBots.integer, 5 );
 
@@ -806,7 +807,7 @@ void test_admin_ui_bots_fixed_full_and_domain_edges()
     weBotsNumBots.set( 0 );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "bots", "addbot" ), "full add" );
     WE_Test_EqualInt( "full server rejects add", weBotsNumBots.integer, 0 );
-    WE_Test_Contains( "full server explains failure", WE_Fake_Messages(), WE_MSG_BOTS_FULL );
+    WE_Test_Contains( "full server explains failure", WE_Fake_Messages(), WE_T( WE_I18N_BOTS_FULL ) );
 }
 
 void test_bots_respawn_kicks_every_live_bot_and_normalizes_values()
@@ -896,12 +897,12 @@ void test_admin_ui_action_results_keep_menu_open()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "respawn" ),
         "respawn from player page" );
     WE_Test_Contains( "respawn keeps player page open", WE_Fake_LastCommand(), "mecu \"P8\"" );
-    WE_Test_Contains( "respawn message shown", WE_Fake_Messages(), WE_MSG_RESPAWN_DONE );
+    WE_Test_Contains( "respawn message shown", WE_Fake_Messages(), WE_T( WE_I18N_RESPAWN_DONE ) );
 
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "strip" ),
         "strip from player page" );
     WE_Test_Contains( "strip keeps player page open", WE_Fake_LastCommand(), "mecu \"P8\"" );
-    WE_Test_Contains( "strip message shown", WE_Fake_Messages(), WE_MSG_WEAPON_STRIP_DONE );
+    WE_Test_Contains( "strip message shown", WE_Fake_Messages(), WE_T( WE_I18N_WEAPON_STRIP_DONE ) );
 
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "giveMenu" ),
         "open weapon picker" );
@@ -915,7 +916,7 @@ void test_admin_ui_action_results_keep_menu_open()
         "give weapon from second page" );
     WE_Test_Contains( "give weapon keeps weapon page open",
         WE_Fake_LastCommand(), "mecu \"Weapon (8 entries, page 2/2)\"" );
-    WE_Test_Contains( "give weapon message shown", WE_Fake_Messages(), WE_MSG_WEAPON_GIVE_DONE );
+    WE_Test_Contains( "give weapon message shown", WE_Fake_Messages(), WE_T( WE_I18N_WEAPON_GIVE_DONE ) );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "giveweapon", "back" ),
         "back to player from weapon picker" );
     WE_Test_Contains( "weapon back returns to player", WE_Fake_LastCommand(), "mecu \"P8\"" );
@@ -927,7 +928,7 @@ void test_admin_ui_action_results_keep_menu_open()
         "confirm kick" );
     WE_Test_Contains( "kick returns to player page", WE_Fake_LastCommand(), "mecu \"P8\"" );
     WE_Test_NotContains( "kick does not redraw confirmation", WE_Fake_LastCommand(), "Kick P8?" );
-    WE_Test_Contains( "kick message shown", WE_Fake_Messages(), WE_MSG_KICK_DONE );
+    WE_Test_Contains( "kick message shown", WE_Fake_Messages(), WE_T( WE_I18N_KICK_DONE ) );
 
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "banMenu" ),
         "open ban confirmation" );
@@ -935,7 +936,7 @@ void test_admin_ui_action_results_keep_menu_open()
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "confirmban", "confirm" ),
         "confirm ban" );
     WE_Test_Contains( "ban returns to player page", WE_Fake_LastCommand(), "mecu \"P8\"" );
-    WE_Test_Contains( "ban message shown", WE_Fake_Messages(), WE_MSG_BAN_DONE );
+    WE_Test_Contains( "ban message shown", WE_Fake_Messages(), WE_T( WE_I18N_BAN_DONE ) );
     AdminUITest_ClickToken( op, AdminUITest_FindByAction( session, "player", "back" ),
         "back to players after confirm actions" );
     WE_Test_Contains( "confirm flow preserves players origin page",
@@ -950,6 +951,6 @@ void test_admin_ui_action_results_keep_menu_open()
     WE_Test_Contains( "disabled respawn keeps player page open",
         WE_Fake_LastCommand(), "mecu \"P8\"" );
     WE_Test_Contains( "disabled respawn reports reason",
-        WE_Fake_Messages(), WE_MSG_RESPAWN_DISABLED );
+        WE_Fake_Messages(), WE_T( WE_I18N_RESPAWN_DISABLED ) );
     we_feature_respawn.integer = 1;
 }

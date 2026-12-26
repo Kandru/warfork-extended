@@ -161,7 +161,7 @@ class WE_Reply
             for ( int c = 0; c < weReplyTableCols; c++ )
             {
                 int idx = r * weReplyTableCols + c;
-                uint vis = WE_StripColors( weReplyCells[idx] ).len();
+                uint vis = WE_Utf8_Length( WE_StripColors( weReplyCells[idx] ) );
                 if ( int( vis ) > widths[c] )
                     widths[c] = int( vis );
             }
@@ -196,7 +196,7 @@ class WE_Reply
                 String cell = weReplyCells[idx];
                 this.text += cell;
 
-                uint vis = WE_StripColors( cell ).len();
+                uint vis = WE_Utf8_Length( WE_StripColors( cell ) );
                 int pad = widths[c] - int( vis );
                 for ( int p = 0; p < pad; p++ )
                     this.text += " ";
@@ -251,14 +251,14 @@ String WE_Console_SteamLabel( Client @client )
 {
     String steamid = WE_SteamId( client );
     if ( steamid.len() == 0 )
-        return "[no steam_id]";
+        return WE_T( WE_I18N_NO_STEAM_LABEL );
     return steamid;
 }
 
 String WE_Console_SteamLabelFromId( const String &in steamid )
 {
     if ( steamid.len() == 0 )
-        return "[no steam_id]";
+        return WE_T( WE_I18N_NO_STEAM_LABEL );
     return steamid;
 }
 
@@ -294,11 +294,16 @@ void WE_Reply_BeginPlayersTable( WE_Reply @reply, bool withTeam )
         return;
     if ( withTeam )
     {
-        reply.TableHeader7( "#ID", "Name", "Clan", "Team", "Score", "Frags", "SteamID" );
+        reply.TableHeader7( WE_T( WE_I18N_COL_ID ), WE_T( WE_I18N_COL_NAME ),
+            WE_T( WE_I18N_COL_CLAN ), WE_T( WE_I18N_COL_TEAM ),
+            WE_T( WE_I18N_COL_SCORE ), WE_T( WE_I18N_COL_FRAGS ),
+            WE_T( WE_I18N_COL_STEAMID ) );
     }
     else
     {
-        reply.TableHeader6( "#ID", "Name", "Clan", "Score", "Frags", "SteamID" );
+        reply.TableHeader6( WE_T( WE_I18N_COL_ID ), WE_T( WE_I18N_COL_NAME ),
+            WE_T( WE_I18N_COL_CLAN ), WE_T( WE_I18N_COL_SCORE ),
+            WE_T( WE_I18N_COL_FRAGS ), WE_T( WE_I18N_COL_STEAMID ) );
     }
 }
 
@@ -307,7 +312,7 @@ void WE_Reply_AddPlayers( WE_Reply @reply, bool includeSpectators, bool withTeam
     if ( @reply == null )
         return;
 
-    reply.AddTitle( WE_MSG_TITLE_PLAYERS );
+    reply.AddTitle( WE_T( WE_I18N_TITLE_PLAYERS ) );
     WE_Reply_BeginPlayersTable( reply, withTeam );
     for ( int i = 0; i < maxClients; i++ )
     {
@@ -333,7 +338,7 @@ void WE_Reply_AddPlayerMatches( WE_Reply @reply, const String &in query, bool in
             continue;
         if ( !started )
         {
-            reply.AddTitle( WE_MSG_TITLE_PLAYERS );
+            reply.AddTitle( WE_T( WE_I18N_TITLE_PLAYERS ) );
             WE_Reply_BeginPlayersTable( reply, withTeam );
             started = true;
         }
@@ -356,7 +361,7 @@ void WE_Reply_AddPlayerSteamMatches( WE_Reply @reply, const String &in query, bo
             continue;
         if ( !started )
         {
-            reply.AddTitle( WE_MSG_TITLE_PLAYERS );
+            reply.AddTitle( WE_T( WE_I18N_TITLE_PLAYERS ) );
             WE_Reply_BeginPlayersTable( reply, withTeam );
             started = true;
         }
@@ -372,7 +377,7 @@ void WE_Reply_AddOfflineRow( WE_Reply @reply, int id, const String &in name, con
 
     String displayName = name;
     if ( displayName.len() == 0 )
-        displayName = "(unknown)";
+        displayName = WE_T( WE_I18N_UNKNOWN );
 
     reply.TableAddRow();
     int col = 0;
@@ -394,7 +399,7 @@ void WE_Reply_AddRecentDisconnects( WE_Reply @reply )
     if ( WE_RecentDisconnects_LoadListed() <= 0 )
         return;
 
-    reply.AddTitle( WE_MSG_TITLE_RECENT );
+    reply.AddTitle( WE_T( WE_I18N_TITLE_RECENT ) );
     WE_Reply_BeginPlayersTable( reply, false );
     for ( int i = 0; i < weRecentCount; i++ )
     {
@@ -427,7 +432,7 @@ void WE_Reply_AddRecentMatches( WE_Reply @reply, const String &in query, bool by
             continue;
         if ( !started )
         {
-            reply.AddTitle( WE_MSG_TITLE_RECENT );
+            reply.AddTitle( WE_T( WE_I18N_TITLE_RECENT ) );
             WE_Reply_BeginPlayersTable( reply, false );
             started = true;
         }
@@ -442,8 +447,9 @@ void WE_Reply_AddItems( WE_Reply @reply )
     if ( @reply == null )
         return;
 
-    reply.AddTitle( WE_MSG_TITLE_ITEMS );
-    reply.TableHeader3( "#ID", "Name", "Slug" );
+    reply.AddTitle( WE_T( WE_I18N_TITLE_ITEMS ) );
+    reply.TableHeader3( WE_T( WE_I18N_COL_ID ), WE_T( WE_I18N_COL_NAME ),
+        WE_T( WE_I18N_COL_SLUG ) );
     for ( int i = 1; i < WE_ITEM_TAG_MAX; i++ )
     {
         Item @item = @G_GetItem( i );
@@ -463,8 +469,9 @@ void WE_Reply_AddTeams( WE_Reply @reply )
     if ( @reply == null )
         return;
 
-    reply.AddTitle( WE_MSG_TITLE_TEAMS );
-    reply.TableHeader3( "#ID", "Name", "Slug" );
+    reply.AddTitle( WE_T( WE_I18N_TITLE_TEAMS ) );
+    reply.TableHeader3( WE_T( WE_I18N_COL_ID ), WE_T( WE_I18N_COL_NAME ),
+        WE_T( WE_I18N_COL_SLUG ) );
     for ( int t = TEAM_SPECTATOR; t < GS_MAX_TEAMS; t++ )
     {
         if ( !WE_Console_TeamIsJoinable( t ) )
@@ -486,8 +493,9 @@ void WE_Reply_AddAwardsTable( WE_Reply @reply )
 {
     if ( @reply == null )
         return;
-    reply.AddTitle( WE_MSG_TITLE_AWARDS );
-    reply.TableHeader3( "#Count", "Award", "Description" );
+    reply.AddTitle( WE_T( WE_I18N_TITLE_AWARDS ) );
+    reply.TableHeader3( WE_T( WE_I18N_COL_COUNT ), WE_T( WE_I18N_COL_AWARD ),
+        WE_T( WE_I18N_COL_DESCRIPTION ) );
 }
 
 void WE_Reply_AddUsagePlayers( WE_Reply @reply, const String &in usage, bool includeSpectators, bool withTeam )
@@ -552,7 +560,7 @@ Client @WE_ClientFromQuery( Client @actor, const String &in query, const String 
     if ( kind == WE_MATCH_AMBIGUOUS )
     {
         WE_Reply reply;
-        reply.AddLine( WE_MSG_PLAYER_AMBIGUOUS );
+        reply.AddLine( WE_Theme_Color( "error" ) + WE_T( WE_I18N_PLAYER_AMBIGUOUS ) );
         WE_Reply_AddPlayerMatches( reply, query, includeSpectators, withTeam );
         reply.Send( actor );
         return null;

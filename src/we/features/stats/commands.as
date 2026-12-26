@@ -1,9 +1,6 @@
 // Player-facing statistics commands. Views are composed live from committed
 // summaries plus the active session; pages are snapshots per invocation.
 
-const String WE_STATS_USAGE =
-    "usage: we_stats [me|#rank|name|steamid] [mode <mode>] [scope overall|current] [page <n>] | we_stats race [map] [page <n>]\n";
-
 String WE_Stats_FmtKD( int kills, int deaths )
 {
     if ( deaths <= 0 )
@@ -49,18 +46,19 @@ void WE_Stats_AddServerTotals( WE_Reply @reply, array<WE_StatsRow@> @rows )
         if ( r.live )
             live++;
     }
-    reply.AddLine( "Server totals: " + sessions + " player games, " + rows.length()
-        + " players, " + WE_Stats_FmtDuration( playtime ) + ", " + kills + " kills, "
-        + deaths + " deaths, " + damage + " damage, " + live + " live players" );
+    reply.AddLine( WE_T( WE_I18N_STATS_SERVER_TOTALS, "" + sessions,
+        "" + rows.length(), WE_Stats_FmtDuration( playtime ), "" + kills,
+        "" + deaths, "" + damage, "" + live ) );
 }
 
 String WE_Stats_PageSuffix( const String &in mode, const String &in scope )
 {
     String suffix = "";
     if ( mode != WE_Stats_DefaultMode() )
-        suffix += " mode " + mode;
+        suffix += WE_T( WE_I18N_STATS_PAGE_SUFFIX_MODE, mode );
     if ( scope != WE_STATS_SCOPE_PERIOD )
-        suffix += " scope " + scope;
+        suffix += WE_T( WE_I18N_STATS_PAGE_SUFFIX_SCOPE,
+            WE_Stats_ScopeLabel( scope ) );
     return suffix;
 }
 
@@ -68,13 +66,13 @@ void WE_Stats_ShowBoard( Client @client, const String &in mode, const String &in
     array<WE_StatsRow@> @rows, int page )
 {
     WE_Reply reply;
-    reply.AddTitle( "Global statistics - " + mode + " - " + WE_Stats_ScopeLabel( scope )
-        + " (live)" );
+    reply.AddTitle( WE_T( WE_I18N_STATS_GLOBAL_TITLE, WE_Stats_DisplayValue( mode ),
+        WE_Stats_ScopeLabel( scope ) ) );
     WE_Stats_AddServerTotals( reply, rows );
 
     if ( rows.length() == 0 )
     {
-        reply.AddLine( "No statistics recorded for this mode and scope yet." );
+        reply.AddLine( WE_T( WE_I18N_STATS_NO_DATA ) );
         reply.Send( client );
         return;
     }
@@ -84,7 +82,8 @@ void WE_Stats_ShowBoard( Client @client, const String &in mode, const String &in
     int end = 0;
     if ( !WE_PaginationRange( int( rows.length() ), page, start, end ) )
     {
-        reply.AddLine( "No players on page " + page + " (pages: " + totalPages + ")." );
+        reply.AddLine( WE_T( WE_I18N_STATS_NO_PLAYERS_PAGE, "" + page,
+            "" + totalPages ) );
         reply.Send( client );
         return;
     }
@@ -92,13 +91,13 @@ void WE_Stats_ShowBoard( Client @client, const String &in mode, const String &in
     reply.TableBegin( 8 );
     reply.TableAddRow();
     reply.TableSet( 0, "#" );
-    reply.TableSet( 1, "Player" );
-    reply.TableSet( 2, "Rating" );
-    reply.TableSet( 3, "Games" );
-    reply.TableSet( 4, "W-L-D" );
-    reply.TableSet( 5, "Win%" );
-    reply.TableSet( 6, "K/D" );
-    reply.TableSet( 7, "Status" );
+    reply.TableSet( 1, WE_T( WE_I18N_STATS_COL_PLAYER ) );
+    reply.TableSet( 2, WE_T( WE_I18N_STATS_COL_RATING ) );
+    reply.TableSet( 3, WE_T( WE_I18N_STATS_COL_GAMES ) );
+    reply.TableSet( 4, WE_T( WE_I18N_STATS_COL_WLD ) );
+    reply.TableSet( 5, WE_T( WE_I18N_STATS_COL_WINPCT ) );
+    reply.TableSet( 6, WE_T( WE_I18N_STATS_COL_KD ) );
+    reply.TableSet( 7, WE_T( WE_I18N_STATS_COL_STATUS ) );
 
     for ( int i = start; i < end; i++ )
     {
@@ -110,21 +109,22 @@ void WE_Stats_ShowBoard( Client @client, const String &in mode, const String &in
         reply.TableAddRow();
         reply.TableSet( 0, "" + ( i + 1 ) );
         reply.TableSet( 1, WE_StripColors( row.name ).len() > 0
-            ? WE_StripColors( row.name ) : "(unknown)" );
+            ? WE_StripColors( row.name ) : WE_T( WE_I18N_UNKNOWN ) );
         reply.TableSet( 2, WE_Stats_RankValue( row ) );
         reply.TableSet( 3, "" + row.counters[WE_STATS_SESSIONS] );
         reply.TableSet( 4, "" + wins + "-" + losses + "-" + draws );
         reply.TableSet( 5, WE_Stats_FmtPercent( wins, decided ) );
         reply.TableSet( 6, WE_Stats_FmtKD( row.counters[WE_STATS_KILLS],
             row.counters[WE_STATS_DEATHS] ) );
-        reply.TableSet( 7, row.live ? "LIVE" : "" );
+        reply.TableSet( 7, row.live ? WE_T( WE_I18N_STATS_LIVE ) : "" );
     }
 
     int shownEnd = end;
-    String footer = "Page " + page + "/" + totalPages + " - " + rows.length() + " players.";
+    String footer = WE_T( WE_I18N_STATS_PAGE_FOOTER, "" + page,
+        "" + totalPages, "" + rows.length() );
     if ( shownEnd < int( rows.length() ) )
-        footer += " Next: we_stats page " + ( page + 1 )
-            + WE_Stats_PageSuffix( mode, scope );
+        footer += WE_T( WE_I18N_STATS_NEXT, "" + ( page + 1 ),
+            WE_Stats_PageSuffix( mode, scope ) );
     reply.AddLine( footer );
     reply.Send( client );
 }
@@ -145,16 +145,16 @@ WE_StatsRow@ WE_Stats_FindRowIn( array<WE_StatsRow@> @rows, const String &in ste
 String WE_Stats_OverviewLine( const String &in label, WE_StatsRow @row, int rank )
 {
     if ( @row == null )
-        return label + ": no statistics.";
+        return WE_T( WE_I18N_STATS_OVERVIEW_NONE, label );
     int played = row.counters[WE_STATS_WINS] + row.counters[WE_STATS_LOSSES]
         + row.counters[WE_STATS_DRAWS];
-    return label + ": rank #" + rank + ", rating " + row.rating + " (rank value "
-        + ( row.rating - row.rd ) + ", uncertainty " + row.rd + "), "
-        + row.counters[WE_STATS_SESSIONS] + " games, "
-        + row.counters[WE_STATS_WINS] + "-" + row.counters[WE_STATS_LOSSES] + "-"
-        + row.counters[WE_STATS_DRAWS] + ", win " + WE_Stats_FmtPercent(
-            row.counters[WE_STATS_WINS], played ) + ", "
-        + WE_Stats_FmtDuration( row.counters[WE_STATS_PLAYTIME] );
+    return WE_T( WE_I18N_STATS_OVERVIEW, label, "" + rank, "" + row.rating,
+        "" + ( row.rating - row.rd ), "" + row.rd,
+        "" + row.counters[WE_STATS_SESSIONS],
+        "" + row.counters[WE_STATS_WINS], "" + row.counters[WE_STATS_LOSSES],
+        "" + row.counters[WE_STATS_DRAWS],
+        WE_Stats_FmtPercent( row.counters[WE_STATS_WINS], played ),
+        WE_Stats_FmtDuration( row.counters[WE_STATS_PLAYTIME] ) );
 }
 
 void WE_Stats_ShowCard( Client @client, const String &in mode, const String &in scope,
@@ -177,7 +177,8 @@ void WE_Stats_ShowCard( Client @client, const String &in mode, const String &in 
         @selected = periodRow;
     if ( @selected == null )
     {
-        WE_Print( client, S_COLOR_YELLOW + "No statistics for that player in this scope.\n" );
+        WE_Print( client, S_COLOR_YELLOW
+            + WE_T( WE_I18N_STATS_NO_PLAYER_SCOPE ) + "\n" );
         return;
     }
     int selectedRank = scope == WE_STATS_SCOPE_ALL
@@ -187,73 +188,74 @@ void WE_Stats_ShowCard( Client @client, const String &in mode, const String &in 
     WE_Reply reply;
     String displayName = WE_StripColors( selected.name );
     if ( displayName.len() == 0 )
-        displayName = "(unknown)";
-    reply.AddTitle( "Statistics - " + displayName + " (" + steamid + ")" );
-    reply.AddLine( "Detail scope: " + WE_Stats_ScopeLabel( scope ) + " - mode " + mode
-        + " - rank #" + selectedRank );
-    reply.AddLine( WE_Stats_OverviewLine( "Overall", overallRow,
+        displayName = WE_T( WE_I18N_UNKNOWN );
+    reply.AddTitle( WE_T( WE_I18N_STATS_TITLE, displayName, steamid ) );
+    reply.AddLine( WE_T( WE_I18N_STATS_DETAIL_SCOPE, WE_Stats_ScopeLabel( scope ),
+        WE_Stats_DisplayValue( mode ), "" + selectedRank ) );
+    reply.AddLine( WE_Stats_OverviewLine( WE_T( WE_I18N_STATS_OVERALL ), overallRow,
         WE_Stats_RankOf( overallRows, steamid ) ) );
     reply.AddLine( WE_Stats_OverviewLine( WE_Stats_ScopeLabel( WE_STATS_SCOPE_PERIOD ),
         periodRow, WE_Stats_RankOf( periodRows, steamid ) ) );
     if ( selected.live || ( @overallRow != null && overallRow.live )
          || ( @periodRow != null && periodRow.live ) )
-        reply.AddLine( "Includes a live, unfinished session (provisional result/rating)." );
+        reply.AddLine( WE_T( WE_I18N_STATS_PROVISIONAL ) );
 
     int[] c( WE_STATS_COUNT );
     for ( int i = 0; i < WE_STATS_COUNT; i++ )
         c[i] = selected.counters[i];
-    reply.TableHeader2( "Stat", "Total (" + WE_Stats_ScopeLabel( scope ) + ")" );
-    reply.TableAddRow(); reply.TableSet( 0, "Sessions" );
+    reply.TableHeader2( WE_T( WE_I18N_STATS_COL_STAT ),
+        WE_T( WE_I18N_STATS_COL_TOTAL, WE_Stats_ScopeLabel( scope ) ) );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_SESSIONS ) );
         reply.TableSet( 1, "" + c[WE_STATS_SESSIONS] );
-    reply.TableAddRow(); reply.TableSet( 0, "Record (W-L-D)" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_RECORD ) );
         reply.TableSet( 1, "" + c[WE_STATS_WINS] + "-" + c[WE_STATS_LOSSES] + "-"
             + c[WE_STATS_DRAWS] );
-    reply.TableAddRow(); reply.TableSet( 0, "Win rate" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_WIN_RATE ) );
         reply.TableSet( 1, WE_Stats_FmtPercent( c[WE_STATS_WINS],
             c[WE_STATS_WINS] + c[WE_STATS_LOSSES] + c[WE_STATS_DRAWS] ) );
-    reply.TableAddRow(); reply.TableSet( 0, "Playtime" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_PLAYTIME ) );
         reply.TableSet( 1, WE_Stats_FmtDuration( c[WE_STATS_PLAYTIME] ) );
-    reply.TableAddRow(); reply.TableSet( 0, "Alive time" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_ALIVE_TIME ) );
         reply.TableSet( 1, WE_Stats_FmtDuration( c[WE_STATS_ALIVE] ) );
-    reply.TableAddRow(); reply.TableSet( 0, "Spawns" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_SPAWNS ) );
         reply.TableSet( 1, "" + c[WE_STATS_SPAWNS] );
-    reply.TableAddRow(); reply.TableSet( 0, "Score" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_SCORE ) );
         reply.TableSet( 1, "" + c[WE_STATS_SCORE] );
-    reply.TableAddRow(); reply.TableSet( 0, "Kills" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_KILLS ) );
         reply.TableSet( 1, "" + c[WE_STATS_KILLS] );
-    reply.TableAddRow(); reply.TableSet( 0, "Deaths" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_DEATHS ) );
         reply.TableSet( 1, "" + c[WE_STATS_DEATHS] );
-    reply.TableAddRow(); reply.TableSet( 0, "K/D" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_COL_KD ) );
         reply.TableSet( 1, WE_Stats_FmtKD( c[WE_STATS_KILLS], c[WE_STATS_DEATHS] ) );
-    reply.TableAddRow(); reply.TableSet( 0, "Suicides / world deaths" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_SUICIDES_WORLD ) );
         reply.TableSet( 1, "" + c[WE_STATS_SUICIDES] + " / "
             + c[WE_STATS_WORLD_DEATHS] );
-    reply.TableAddRow(); reply.TableSet( 0, "Team kills / team deaths" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_TEAM_KILLS_DEATHS ) );
         reply.TableSet( 1, "" + c[WE_STATS_TEAM_KILLS] + " / "
             + c[WE_STATS_TEAM_DEATHS] );
-    reply.TableAddRow(); reply.TableSet( 0, "Damage dealt" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_DAMAGE_DEALT ) );
         reply.TableSet( 1, "" + c[WE_STATS_DAMAGE_DEALT] );
-    reply.TableAddRow(); reply.TableSet( 0, "Damage taken" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_DAMAGE_TAKEN ) );
         reply.TableSet( 1, "" + c[WE_STATS_DAMAGE_TAKEN] );
-    reply.TableAddRow(); reply.TableSet( 0, "Damage per minute" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_DAMAGE_PER_MIN ) );
         int dpm = c[WE_STATS_PLAYTIME] > 0
             ? c[WE_STATS_DAMAGE_DEALT] * 60 / c[WE_STATS_PLAYTIME] : 0;
         reply.TableSet( 1, "" + dpm );
-    reply.TableAddRow(); reply.TableSet( 0, "Team damage dealt / taken" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_TEAM_DAMAGE ) );
         reply.TableSet( 1, "" + c[WE_STATS_TEAM_DAMAGE_DEALT] + " / "
             + c[WE_STATS_TEAM_DAMAGE_TAKEN] );
-    reply.TableAddRow(); reply.TableSet( 0, "Self damage" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_SELF_DAMAGE ) );
         reply.TableSet( 1, "" + c[WE_STATS_SELF_DAMAGE] );
-    reply.TableAddRow(); reply.TableSet( 0, "Shots / hits / accuracy" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_SHOTS_HITS_ACC ) );
         reply.TableSet( 1, "" + c[WE_STATS_SHOTS] + " / " + c[WE_STATS_HITS] + " / "
             + WE_Stats_FmtPercent( c[WE_STATS_HITS], c[WE_STATS_SHOTS] ) );
-    reply.TableAddRow(); reply.TableSet( 0, "Direct / air hits" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_DIRECT_AIR ) );
         reply.TableSet( 1, "" + c[WE_STATS_DIRECT_HITS] + " / "
             + c[WE_STATS_AIR_HITS] );
-    reply.TableAddRow(); reply.TableSet( 0, "Health / armor taken" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_HEALTH_ARMOR ) );
         reply.TableSet( 1, "" + c[WE_STATS_HEALTH_TAKEN] + " / "
             + c[WE_STATS_ARMOR_TAKEN] );
-    reply.TableAddRow(); reply.TableSet( 0, "Awards" );
+    reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_AWARDS ) );
         reply.TableSet( 1, "" + c[WE_STATS_AWARDS] );
 
     bool hasModeStats = c[WE_STATS_ROUND_WINS] > 0 || c[WE_STATS_BOMB_PICKUPS] > 0
@@ -263,50 +265,51 @@ void WE_Stats_ShowCard( Client @client, const String &in mode, const String &in 
         || c[WE_STATS_RACE_FINISHES] > 0;
     if ( hasModeStats )
     {
-        reply.TableHeader2( "Mode stat", "Total" );
+        reply.TableHeader2( WE_T( WE_I18N_STATS_MODE_STAT ),
+            WE_T( WE_I18N_STATS_TOTAL ) );
         if ( c[WE_STATS_ROUND_WINS] > 0 )
         {
-            reply.TableAddRow(); reply.TableSet( 0, "Round wins" );
+            reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_ROUND_WINS ) );
             reply.TableSet( 1, "" + c[WE_STATS_ROUND_WINS] );
         }
         if ( c[WE_STATS_BOMB_PICKUPS] > 0 )
         {
-            reply.TableAddRow(); reply.TableSet( 0, "Bomb pickups" );
+            reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_BOMB_PICKUPS ) );
             reply.TableSet( 1, "" + c[WE_STATS_BOMB_PICKUPS] );
         }
         if ( c[WE_STATS_BOMB_PLANTS] > 0 )
         {
-            reply.TableAddRow(); reply.TableSet( 0, "Bomb plants" );
+            reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_BOMB_PLANTS ) );
             reply.TableSet( 1, "" + c[WE_STATS_BOMB_PLANTS] );
         }
         if ( c[WE_STATS_BOMB_DEFUSES] > 0 )
         {
-            reply.TableAddRow(); reply.TableSet( 0, "Bomb defuses" );
+            reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_BOMB_DEFUSES ) );
             reply.TableSet( 1, "" + c[WE_STATS_BOMB_DEFUSES] );
         }
         if ( c[WE_STATS_FLAG_CAPTURES] > 0 )
         {
-            reply.TableAddRow(); reply.TableSet( 0, "Flag captures" );
+            reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_FLAG_CAPTURES ) );
             reply.TableSet( 1, "" + c[WE_STATS_FLAG_CAPTURES] );
         }
         if ( c[WE_STATS_FLAG_STEALS] > 0 )
         {
-            reply.TableAddRow(); reply.TableSet( 0, "Flag steals" );
+            reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_FLAG_STEALS ) );
             reply.TableSet( 1, "" + c[WE_STATS_FLAG_STEALS] );
         }
         if ( c[WE_STATS_FLAG_RECOVERIES] > 0 )
         {
-            reply.TableAddRow(); reply.TableSet( 0, "Flag recoveries" );
+            reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_FLAG_RECOVERIES ) );
             reply.TableSet( 1, "" + c[WE_STATS_FLAG_RECOVERIES] );
         }
         if ( c[WE_STATS_FLAG_CARRIER_KILLS] > 0 )
         {
-            reply.TableAddRow(); reply.TableSet( 0, "Flag carrier kills" );
+            reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_FLAG_CARRIER_KILLS ) );
             reply.TableSet( 1, "" + c[WE_STATS_FLAG_CARRIER_KILLS] );
         }
         if ( c[WE_STATS_RACE_FINISHES] > 0 )
         {
-            reply.TableAddRow(); reply.TableSet( 0, "Race finishes" );
+            reply.TableAddRow(); reply.TableSet( 0, WE_T( WE_I18N_STATS_RACE_FINISHES ) );
             reply.TableSet( 1, "" + c[WE_STATS_RACE_FINISHES] );
         }
     }
@@ -326,11 +329,11 @@ void WE_Stats_ShowCard( Client @client, const String &in mode, const String &in 
     {
         reply.TableBegin( 5 );
         reply.TableAddRow();
-        reply.TableSet( 0, "Weapon" );
-        reply.TableSet( 1, "Shots" );
-        reply.TableSet( 2, "Hits" );
-        reply.TableSet( 3, "Accuracy" );
-        reply.TableSet( 4, "Damage" );
+        reply.TableSet( 0, WE_T( WE_I18N_STATS_COL_WEAPON ) );
+        reply.TableSet( 1, WE_T( WE_I18N_STATS_COL_SHOTS ) );
+        reply.TableSet( 2, WE_T( WE_I18N_STATS_COL_HITS ) );
+        reply.TableSet( 3, WE_T( WE_I18N_STATS_COL_ACCURACY ) );
+        reply.TableSet( 4, WE_T( WE_I18N_STATS_COL_DAMAGE ) );
         for ( int ammo = 1; ammo < AMMO_TOTAL; ammo++ )
         {
             int shotsIdx = WE_Stats_AmmoCounter( ammo, WE_STATS_AMMO_SHOTS );
@@ -373,9 +376,9 @@ void WE_Stats_ShowCard( Client @client, const String &in mode, const String &in 
         }
         reply.TableBegin( 3 );
         reply.TableAddRow();
-        reply.TableSet( 0, "Race map" );
-        reply.TableSet( 1, "Personal best" );
-        reply.TableSet( 2, "Set" );
+        reply.TableSet( 0, WE_T( WE_I18N_STATS_RACE_MAP ) );
+        reply.TableSet( 1, WE_T( WE_I18N_STATS_PERSONAL_BEST ) );
+        reply.TableSet( 2, WE_T( WE_I18N_STATS_SET ) );
         int shownBests = 0;
         for ( uint i = 0; i < playerBests.length() && shownBests < 20; i++ )
         {
@@ -403,11 +406,11 @@ void WE_Stats_ShowCard( Client @client, const String &in mode, const String &in 
         if ( !historyTable )
         {
             reply.TableAddRow();
-            reply.TableSet( 0, "Date" );
-            reply.TableSet( 1, "Result" );
-            reply.TableSet( 2, "Map" );
-            reply.TableSet( 3, "K/D" );
-            reply.TableSet( 4, "Damage" );
+            reply.TableSet( 0, WE_T( WE_I18N_STATS_DATE ) );
+            reply.TableSet( 1, WE_T( WE_I18N_STATS_RESULT ) );
+            reply.TableSet( 2, WE_T( WE_I18N_STATS_MAP ) );
+            reply.TableSet( 3, WE_T( WE_I18N_STATS_COL_KD ) );
+            reply.TableSet( 4, WE_T( WE_I18N_STATS_COL_DAMAGE ) );
             historyTable = true;
         }
         reply.TableAddRow();
@@ -466,10 +469,10 @@ void WE_Stats_ShowRaceBoard( Client @client, const String &in map, int page )
     }
 
     WE_Reply reply;
-    reply.AddTitle( "Race fastest times - " + map + " (live)" );
+    reply.AddTitle( WE_T( WE_I18N_STATS_RACE_TITLE, WE_Stats_DisplayValue( map ) ) );
     if ( rows.length() == 0 )
     {
-        reply.AddLine( "No race times recorded for this map yet." );
+        reply.AddLine( WE_T( WE_I18N_STATS_NO_RACE ) );
         reply.Send( client );
         return;
     }
@@ -479,7 +482,8 @@ void WE_Stats_ShowRaceBoard( Client @client, const String &in map, int page )
     int end = 0;
     if ( !WE_PaginationRange( int( rows.length() ), page, start, end ) )
     {
-        reply.AddLine( "No players on page " + page + " (pages: " + totalPages + ")." );
+        reply.AddLine( WE_T( WE_I18N_STATS_NO_PLAYERS_PAGE, "" + page,
+            "" + totalPages ) );
         reply.Send( client );
         return;
     }
@@ -487,26 +491,28 @@ void WE_Stats_ShowRaceBoard( Client @client, const String &in map, int page )
     reply.TableBegin( 5 );
     reply.TableAddRow();
     reply.TableSet( 0, "#" );
-    reply.TableSet( 1, "Player" );
-    reply.TableSet( 2, "Best time" );
-    reply.TableSet( 3, "Set" );
-    reply.TableSet( 4, "Status" );
+    reply.TableSet( 1, WE_T( WE_I18N_STATS_COL_PLAYER ) );
+    reply.TableSet( 2, WE_T( WE_I18N_STATS_COL_BEST_TIME ) );
+    reply.TableSet( 3, WE_T( WE_I18N_STATS_SET ) );
+    reply.TableSet( 4, WE_T( WE_I18N_STATS_COL_STATUS ) );
     for ( int i = start; i < end; i++ )
     {
         WE_StatsRaceBest@ record = rows[i];
         String name = WE_StripColors( record.name );
         if ( name.len() == 0 )
-            name = "(unknown)";
+            name = WE_T( WE_I18N_UNKNOWN );
         reply.TableAddRow();
         reply.TableSet( 0, "" + ( i + 1 ) );
         reply.TableSet( 1, name );
         reply.TableSet( 2, WE_Stats_FmtRaceTime( record.timeMs ) );
         reply.TableSet( 3, WE_FormatUnixDate( record.updated ) );
-        reply.TableSet( 4, WE_Stats_RaceRecordLive( record ) ? "LIVE" : "" );
+        reply.TableSet( 4, WE_Stats_RaceRecordLive( record )
+            ? WE_T( WE_I18N_STATS_LIVE ) : "" );
     }
-    String footer = "Page " + page + "/" + totalPages + " - " + rows.length() + " players.";
+    String footer = WE_T( WE_I18N_STATS_PAGE_FOOTER, "" + page,
+        "" + totalPages, "" + rows.length() );
     if ( end < int( rows.length() ) )
-        footer += " Next: we_stats race " + map + " page " + ( page + 1 );
+        footer += WE_T( WE_I18N_STATS_RACE_NEXT, map, "" + ( page + 1 ) );
     reply.AddLine( footer );
     reply.Send( client );
 }
@@ -528,20 +534,20 @@ bool WE_Cmd_StatsRace( Client @client, const String &argsString )
             String value = argsString.getToken( i );
             if ( value.len() == 0 || value.len() > 6 || !value.isNumerical() )
             {
-                WE_Print( client, WE_STATS_USAGE );
+                WE_Print( client, WE_T( WE_I18N_STATS_USAGE ) + "\n" );
                 return true;
             }
             page = value.toInt();
             if ( page < 1 )
             {
-                WE_Print( client, WE_STATS_USAGE );
+                WE_Print( client, WE_T( WE_I18N_STATS_USAGE ) + "\n" );
                 return true;
             }
             continue;
         }
         if ( mapSet )
         {
-            WE_Print( client, WE_STATS_USAGE );
+            WE_Print( client, WE_T( WE_I18N_STATS_USAGE ) + "\n" );
             return true;
         }
         map = WE_SanitizeField( WE_StripColors( token ) );
@@ -555,7 +561,7 @@ bool WE_Cmd_Stats( Client @client, const String &argsString, int argc )
 {
     if ( we_feature_stats.integer != 1 )
     {
-        WE_Print( client, S_COLOR_YELLOW + "Statistics feature disabled (we_feature_stats 0).\n" );
+        WE_Print( client, S_COLOR_YELLOW + WE_T( WE_I18N_STATS_DISABLED ) + "\n" );
         return true;
     }
     if ( WE_EqualsIgnoreCase( argsString.getToken( 0 ), "race" ) )
@@ -580,7 +586,7 @@ bool WE_Cmd_Stats( Client @client, const String &argsString, int argc )
             String key = argsString.getToken( i ).tolower();
             if ( !WE_IsIdentName( key ) )
             {
-                WE_Print( client, WE_STATS_USAGE );
+                WE_Print( client, WE_T( WE_I18N_STATS_USAGE ) + "\n" );
                 return true;
             }
             mode = key;
@@ -596,7 +602,7 @@ bool WE_Cmd_Stats( Client @client, const String &argsString, int argc )
                 scope = WE_STATS_SCOPE_PERIOD;
             else
             {
-                WE_Print( client, WE_STATS_USAGE );
+                WE_Print( client, WE_T( WE_I18N_STATS_USAGE ) + "\n" );
                 return true;
             }
             continue;
@@ -607,13 +613,13 @@ bool WE_Cmd_Stats( Client @client, const String &argsString, int argc )
             String value = argsString.getToken( i );
             if ( value.len() == 0 || value.len() > 6 || !value.isNumerical() )
             {
-                WE_Print( client, WE_STATS_USAGE );
+                WE_Print( client, WE_T( WE_I18N_STATS_USAGE ) + "\n" );
                 return true;
             }
             page = value.toInt();
             if ( page < 1 )
             {
-                WE_Print( client, WE_STATS_USAGE );
+                WE_Print( client, WE_T( WE_I18N_STATS_USAGE ) + "\n" );
                 return true;
             }
             pageSet = true;
@@ -621,7 +627,7 @@ bool WE_Cmd_Stats( Client @client, const String &argsString, int argc )
         }
         if ( targetSet )
         {
-            WE_Print( client, WE_STATS_USAGE );
+            WE_Print( client, WE_T( WE_I18N_STATS_USAGE ) + "\n" );
             return true;
         }
         target = token;
@@ -630,7 +636,7 @@ bool WE_Cmd_Stats( Client @client, const String &argsString, int argc )
 
     if ( targetSet && pageSet )
     {
-        WE_Print( client, WE_STATS_USAGE );
+        WE_Print( client, WE_T( WE_I18N_STATS_USAGE ) + "\n" );
         return true;
     }
 
@@ -649,18 +655,18 @@ bool WE_Cmd_Stats( Client @client, const String &argsString, int argc )
     {
         if ( @client == null )
         {
-            WE_Print( client, S_COLOR_RED + "No steam_id (ignored).\n" );
+            WE_Print( client, S_COLOR_RED + WE_T( WE_I18N_AWARDS_NO_STEAM ) + "\n" );
             return true;
         }
         targetSteam = WE_SteamId( client );
         if ( !WE_ValidSteamId( targetSteam ) )
         {
-            WE_Print( client, S_COLOR_RED + "No steam_id (ignored).\n" );
+            WE_Print( client, S_COLOR_RED + WE_T( WE_I18N_AWARDS_NO_STEAM ) + "\n" );
             return true;
         }
         if ( @WE_Stats_FindRowIn( rows, targetSteam ) == null )
         {
-            WE_Print( client, S_COLOR_YELLOW + "You have no statistics in this mode/scope yet.\n" );
+            WE_Print( client, S_COLOR_YELLOW + WE_T( WE_I18N_STATS_NO_OWN ) + "\n" );
             return true;
         }
     }
@@ -675,7 +681,7 @@ bool WE_Cmd_Stats( Client @client, const String &argsString, int argc )
             targetSteam = numeric;
             if ( @WE_Stats_FindRowIn( rows, targetSteam ) == null )
             {
-                WE_Print( client, S_COLOR_YELLOW + "No statistics for that SteamID in this mode/scope.\n" );
+                WE_Print( client, S_COLOR_YELLOW + WE_T( WE_I18N_STATS_NO_STEAMID ) + "\n" );
                 return true;
             }
         }
@@ -684,8 +690,9 @@ bool WE_Cmd_Stats( Client @client, const String &argsString, int argc )
             int rank = numeric.toInt();
             if ( rank < 1 || rank > int( rows.length() ) )
             {
-                WE_Print( client, S_COLOR_YELLOW + "Rank #" + rank + " does not exist (players: "
-                    + rows.length() + ").\n" );
+                WE_Print( client, S_COLOR_YELLOW
+                    + WE_T( WE_I18N_STATS_RANK_MISSING, "" + rank,
+                        "" + rows.length() ) + "\n" );
                 return true;
             }
             WE_StatsRow@ ranked = rows[rank - 1];
@@ -693,8 +700,8 @@ bool WE_Cmd_Stats( Client @client, const String &argsString, int argc )
         }
         else if ( numeric.len() > 0 && numeric.isNumerical() )
         {
-            WE_Print( client, S_COLOR_YELLOW + "Use a rank (1-" + rows.length()
-                + ") or a 17-digit SteamID.\n" );
+            WE_Print( client, S_COLOR_YELLOW
+                + WE_T( WE_I18N_STATS_RANK_HINT, "" + rows.length() ) + "\n" );
             return true;
         }
         else
@@ -725,13 +732,13 @@ bool WE_Cmd_Stats( Client @client, const String &argsString, int argc )
                 targetSteam = anySteam;
             else if ( exactCount == 0 && anyCount == 0 )
             {
-                WE_Print( client, S_COLOR_YELLOW + "No matching player in this mode/scope.\n" );
+                WE_Print( client, S_COLOR_YELLOW + WE_T( WE_I18N_STATS_NO_MATCH ) + "\n" );
                 return true;
             }
             else
             {
                 WE_Reply reply;
-                reply.AddLine( S_COLOR_RED + "Ambiguous player. Matches:" );
+                reply.AddLine( S_COLOR_RED + WE_T( WE_I18N_STATS_AMBIGUOUS ) );
                 int shown = 0;
                 for ( uint i = 0; i < rows.length() && shown < 6; i++ )
                 {
@@ -756,6 +763,6 @@ void WE_Stats_RegisterCmds()
 {
     WE_Cmds_AddEx( "we_stats",
         "[me|#rank|name|steamid|race] [mode <mode>] [scope overall|current] [page <n>]",
-        "Show global, player, and race statistics", false, @WE_Cmd_Stats, "we_statistics" );
+        WE_I18N_CMD_STATS_DESC, false, @WE_Cmd_Stats, "we_statistics" );
     WE_Cmds_AddAlias( "we_statistics", @WE_Cmd_Stats );
 }

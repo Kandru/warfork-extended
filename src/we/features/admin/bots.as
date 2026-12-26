@@ -180,12 +180,12 @@ bool WE_Bots_SetSkill( int skill )
 String WE_Bots_SkillLabel( int skill )
 {
     if ( skill == WE_BOTS_SKILL_EASY )
-        return "Easy";
+        return WE_T( WE_I18N_BOT_SKILL_EASY );
     if ( skill == WE_BOTS_SKILL_MEDIUM )
-        return "Medium";
+        return WE_T( WE_I18N_BOT_SKILL_MEDIUM );
     if ( skill == WE_BOTS_SKILL_HARD )
-        return "Hard";
-    return "Unknown";
+        return WE_T( WE_I18N_BOT_SKILL_HARD );
+    return WE_T( WE_I18N_BOT_UNKNOWN );
 }
 
 // Choice 0 is random. Values 1..12 address engine personalities 1..12, while
@@ -202,7 +202,7 @@ int WE_Bots_PersonalityValueAt( int choice )
 
 String WE_Bots_PersonalityLabelAt( int choice )
 {
-    if ( choice == 0 ) return "Random";
+    if ( choice == 0 ) return WE_T( WE_I18N_BOT_RANDOM );
     if ( choice == 1 ) return "JoeB";
     if ( choice == 2 ) return "Rock";
     if ( choice == 3 ) return "PGuy";
@@ -216,7 +216,7 @@ String WE_Bots_PersonalityLabelAt( int choice )
     if ( choice == 11 ) return "Peacy";
     if ( choice == 12 ) return "m-sook";
     if ( choice == 13 ) return "boom";
-    return "Unknown";
+    return WE_T( WE_I18N_BOT_UNKNOWN );
 }
 
 int WE_Bots_PersonalityChoice()

@@ -6,7 +6,6 @@ const String WE_ADMIN_UI_PROVIDER = "admin";
 const int WE_ADMIN_UI_PAGE_SIZE = 7;
 const int WE_ADMIN_UI_ADMIN_PAGE_SIZE = 6;
 const int WE_ADMIN_UI_BOT_PAGE_SIZE = 7;
-const String WE_ADMIN_UI_REASON = "admin menu";
 
 bool WE_AdminUI_HasAccess( Client @client )
 {
@@ -21,7 +20,7 @@ bool WE_AdminUI_Authorize( Client @client, const String &in node, const String &
     reason = "";
     if ( WE_AdminUI_HasAccess( client ) )
         return true;
-    reason = WE_MSG_ADMIN_REQUIRED;
+    reason = WE_Theme_Color( "error" ) + WE_T( WE_I18N_ADMIN_REQUIRED );
     return false;
 }
 
@@ -87,9 +86,9 @@ Client @WE_AdminUI_Target( const String &in params )
 void WE_AdminUI_AddPager( WE_UI_Screen @screen, int page, int pages )
 {
     if ( page > 1 )
-        screen.AddRow( "Previous page", "prev" );
+        screen.AddRow( WE_T( WE_I18N_UI_PREV_PAGE ), "prev" );
     if ( page < pages )
-        screen.AddRow( "Next page", "next" );
+        screen.AddRow( WE_T( WE_I18N_UI_NEXT_PAGE ), "next" );
 }
 
 void WE_AdminUI_AddPagerFor( WE_UI_Screen @screen, int total, int page, int pageSize )
@@ -220,13 +219,13 @@ bool WE_AdminUI_FindBanIndex( const String &in steamid, int &out result )
 
 bool WE_AdminUI_BuildRoot( WE_UI_Screen @screen )
 {
-    screen.title = "Admin";
-    screen.AddRow( "Players", "players" );
-    screen.AddRow( "Bots", "bots" );
+    screen.title = WE_T( WE_I18N_ADMIN_TITLE );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_PLAYERS ), "players" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_BOTS ), "bots" );
     if ( WE_BanList_Enabled() )
-        screen.AddRow( "Banned players", "bans" );
-    screen.AddRow( "Admins", "admins" );
-    screen.AddRow( "Settings", "settings" );
+        screen.AddRow( WE_T( WE_I18N_ADMIN_BANNED_PLAYERS ), "bans" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_ADMINS ), "admins" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_SETTINGS ), "settings" );
     return true;
 }
 
@@ -243,7 +242,7 @@ bool WE_AdminUI_BuildPlayers( Client @client, int page, WE_UI_Screen @screen )
     int start;
     int end;
     page = WE_AdminUI_BeginPage( int( listed.length() ), page, WE_ADMIN_UI_PAGE_SIZE,
-        "Players", screen, start, end );
+        WE_T( WE_I18N_ADMIN_PLAYERS ), screen, start, end );
     for ( int i = start; i < end; i++ )
     {
         Client @other = @listed[i];
@@ -251,7 +250,7 @@ bool WE_AdminUI_BuildPlayers( Client @client, int page, WE_UI_Screen @screen )
         screen.AddRow( label, "pick " + WE_AdminUI_TargetParams( other, page ) );
     }
     WE_AdminUI_AddPagerFor( screen, int( listed.length() ), page, WE_ADMIN_UI_PAGE_SIZE );
-    screen.AddRow( "Back", "back" );
+    screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
     return true;
 }
 
@@ -281,7 +280,7 @@ bool WE_AdminUI_BuildBans( int page, WE_UI_Screen @screen )
     int start;
     int end;
     page = WE_AdminUI_BeginPage( total, page, WE_ADMIN_UI_PAGE_SIZE,
-        "Bans", screen, start, end );
+        WE_T( WE_I18N_ADMIN_BANS ), screen, start, end );
     for ( int i = start; i < end; i++ )
     {
         int index = active[i];
@@ -289,16 +288,16 @@ bool WE_AdminUI_BuildBans( int page, WE_UI_Screen @screen )
         screen.AddRow( WE_AdminUI_BanLabel( index ), "unban " + steamid );
     }
     WE_AdminUI_AddPagerFor( screen, total, page, WE_ADMIN_UI_PAGE_SIZE );
-    screen.AddRow( "Back", "back" );
+    screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
     return true;
 }
 
 bool WE_AdminUI_BuildAdmins( WE_UI_Screen @screen )
 {
-    screen.title = "Admins";
-    screen.AddRow( "Owner", "owners" );
-    screen.AddRow( "Manage admins", "manageadmins" );
-    screen.AddRow( "Back", "back" );
+    screen.title = WE_T( WE_I18N_ADMIN_ADMINS );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_OWNER ), "owners" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_MANAGE_ADMINS ), "manageadmins" );
+    screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
     return true;
 }
 
@@ -313,7 +312,7 @@ void WE_AdminUI_CollectOwners( String[]@ ids, String[]@ labels )
     {
         String id = ownerIds[i];
         ids.insertLast( id );
-        labels.insertLast( "[Owner] " + WE_AdminUI_ResolveSteamDisplay( id, "", "" ) );
+        labels.insertLast( WE_T( WE_I18N_ADMIN_OWNER_TAG ) + WE_AdminUI_ResolveSteamDisplay( id, "", "" ) );
     }
 
     for ( int i = 0; i < maxClients; i++ )
@@ -327,7 +326,7 @@ void WE_AdminUI_CollectOwners( String[]@ ids, String[]@ labels )
         if ( WE_Operators_IsManaged( id ) )
             continue;
         ids.insertLast( id );
-        labels.insertLast( "[Owner] " + WE_ClientDisplayName( other ) );
+        labels.insertLast( WE_T( WE_I18N_ADMIN_OWNER_TAG ) + WE_ClientDisplayName( other ) );
     }
 }
 
@@ -342,11 +341,11 @@ bool WE_AdminUI_BuildOwners( int page, WE_UI_Screen @screen )
     int start;
     int end;
     page = WE_AdminUI_BeginPage( int( ownerIds.length() ), page, WE_ADMIN_UI_PAGE_SIZE,
-        "Owner", screen, start, end );
+        WE_T( WE_I18N_ADMIN_OWNER ), screen, start, end );
     for ( int i = start; i < end; i++ )
         screen.AddRow( ownerLabels[i], "ownerRefresh" );
     WE_AdminUI_AddPagerFor( screen, int( ownerIds.length() ), page, WE_ADMIN_UI_PAGE_SIZE );
-    screen.AddRow( "Back", "back" );
+    screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
     return true;
 }
 
@@ -364,9 +363,10 @@ bool WE_AdminUI_BuildManageAdmins( int page, WE_UI_Screen @screen )
         String display = WE_AdminUI_ResolveSteamDisplay( id,
             weOperatorsManagedNames[i], weOperatorsManagedClans[i] );
         bool isGlobal = weOperatorsManagedGlobal[i];
-        String source = isGlobal ? "global" : "local";
+        String source = isGlobal ? WE_T( WE_I18N_ADMIN_SCOPE_GLOBAL )
+            : WE_T( WE_I18N_ADMIN_SCOPE_LOCAL );
         ids.insertLast( id );
-        labels.insertLast( "[" + source + "] " + display );
+        labels.insertLast( source + display );
         codes.insertLast( isGlobal ? "g" : "l" );
     }
 
@@ -387,13 +387,13 @@ bool WE_AdminUI_BuildManageAdmins( int page, WE_UI_Screen @screen )
     int start;
     int end;
     page = WE_AdminUI_BeginPage( total, page, WE_ADMIN_UI_ADMIN_PAGE_SIZE,
-        "Manage admins", screen, start, end );
-    screen.AddRow( "Add admin", "addadminMenu " + page );
+        WE_T( WE_I18N_ADMIN_MANAGE_ADMINS ), screen, start, end );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_ADD_ADMIN ), "addadminMenu " + page );
     for ( int i = start; i < end; i++ )
         screen.AddRow( labels[i], "admin " + codes[i] + " " + ids[i] );
 
     WE_AdminUI_AddPagerFor( screen, total, page, WE_ADMIN_UI_ADMIN_PAGE_SIZE );
-    screen.AddRow( "Back", "back" );
+    screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
     return true;
 }
 
@@ -411,7 +411,7 @@ bool WE_AdminUI_BuildAddAdmin( int page, WE_UI_Screen @screen )
     int start;
     int end;
     page = WE_AdminUI_BeginPage( int( eligible.length() ), page, WE_ADMIN_UI_PAGE_SIZE,
-        "Add admin", screen, start, end );
+        WE_T( WE_I18N_ADMIN_ADD_ADMIN ), screen, start, end );
     for ( int i = start; i < end; i++ )
     {
         Client @other = @eligible[i];
@@ -419,7 +419,7 @@ bool WE_AdminUI_BuildAddAdmin( int page, WE_UI_Screen @screen )
         screen.AddRow( label, "addadmin " + WE_AdminUI_TargetKey( other ) );
     }
     WE_AdminUI_AddPagerFor( screen, int( eligible.length() ), page, WE_ADMIN_UI_PAGE_SIZE );
-    screen.AddRow( "Back", "back" );
+    screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
     return true;
 }
 
@@ -428,15 +428,15 @@ bool WE_AdminUI_BuildAddScope( Client @client, const String &in params, WE_UI_Sc
     Client @target = @WE_AdminUI_Target( params );
     if ( @target == null )
     {
-        screen.title = "Player unavailable";
-        screen.AddRow( "Back", "back" );
+        screen.title = WE_T( WE_I18N_ADMIN_PLAYER_UNAVAILABLE );
+        screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
         return true;
     }
-    screen.title = "Add admin " + WE_ClientDisplayName( target );
-    screen.AddRow( "Local admin", "addscope l" );
+    screen.title = WE_T( WE_I18N_ADMIN_ADD_ADMIN_TITLE, WE_ClientDisplayName( target ) );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_LOCAL_ADMIN ), "addscope l" );
     if ( WE_Operators_CanManageGlobal( client ) )
-        screen.AddRow( "Global admin", "addscope g" );
-    screen.AddRow( "Back", "back" );
+        screen.AddRow( WE_T( WE_I18N_ADMIN_GLOBAL_ADMIN ), "addscope g" );
+    screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
     return true;
 }
 
@@ -445,21 +445,21 @@ bool WE_AdminUI_BuildPlayer( const String &in params, WE_UI_Screen @screen )
     Client @target = @WE_AdminUI_Target( params );
     if ( @target == null )
     {
-        screen.title = "Player unavailable";
-        screen.AddRow( "Back", "back" );
+        screen.title = WE_T( WE_I18N_ADMIN_PLAYER_UNAVAILABLE );
+        screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
         return true;
     }
     screen.title = WE_ClientDisplayName( target );
-    screen.AddRow( "Respawn", "respawn" );
-    screen.AddRow( "Strip weapons and ammo", "strip" );
-    screen.AddRow( "Change team", "teamMenu" );
-    screen.AddRow( "Give weapon", "giveMenu" );
-    screen.AddRow( "Remove weapon", "removeMenu" );
-    screen.AddRow( "Give award", "awardGiveMenu" );
-    screen.AddRow( "Remove award", "awardRemoveMenu" );
-    screen.AddRow( "Kick", "kickMenu" );
-    screen.AddRow( "Ban", "banMenu" );
-    screen.AddRow( "Back", "back" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_RESPAWN ), "respawn" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_STRIP ), "strip" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_CHANGE_TEAM ), "teamMenu" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_GIVE_WEAPON ), "giveMenu" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_REMOVE_WEAPON ), "removeMenu" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_GIVE_AWARD ), "awardGiveMenu" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_REMOVE_AWARD ), "awardRemoveMenu" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_KICK ), "kickMenu" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_BAN ), "banMenu" );
+    screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
     return true;
 }
 
@@ -468,11 +468,11 @@ bool WE_AdminUI_BuildTeams( const String &in params, WE_UI_Screen @screen )
     Client @target = @WE_AdminUI_Target( params );
     if ( @target == null )
     {
-        screen.title = "Player unavailable";
-        screen.AddRow( "Back", "back" );
+        screen.title = WE_T( WE_I18N_ADMIN_PLAYER_UNAVAILABLE );
+        screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
         return true;
     }
-    screen.title = "Team for " + WE_ClientDisplayName( target );
+    screen.title = WE_T( WE_I18N_ADMIN_TEAM_FOR, WE_ClientDisplayName( target ) );
     for ( int t = TEAM_SPECTATOR; t < GS_MAX_TEAMS; t++ )
     {
         if ( !WE_ChangeTeam_IsJoinable( t ) )
@@ -482,7 +482,7 @@ bool WE_AdminUI_BuildTeams( const String &in params, WE_UI_Screen @screen )
             continue;
         screen.AddRow( WE_StripColors( team.name ), "team " + t );
     }
-    screen.AddRow( "Back", "back" );
+    screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
     return true;
 }
 
@@ -491,8 +491,8 @@ bool WE_AdminUI_BuildWeapons( const String &in params, int page, WE_UI_Screen @s
     Client @target = @WE_AdminUI_Target( params );
     if ( @target == null )
     {
-        screen.title = "Player unavailable";
-        screen.AddRow( "Back", "back" );
+        screen.title = WE_T( WE_I18N_ADMIN_PLAYER_UNAVAILABLE );
+        screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
         return true;
     }
 
@@ -512,11 +512,11 @@ bool WE_AdminUI_BuildWeapons( const String &in params, int page, WE_UI_Screen @s
     int start;
     int end;
     page = WE_AdminUI_BeginPage( int( tags.length() ), page, WE_ADMIN_UI_PAGE_SIZE,
-        "Weapon", screen, start, end );
+        WE_T( WE_I18N_ADMIN_WEAPON ), screen, start, end );
     for ( int i = start; i < end; i++ )
         screen.AddRow( labels[i], "item " + tags[i] );
     WE_AdminUI_AddPagerFor( screen, int( tags.length() ), page, WE_ADMIN_UI_PAGE_SIZE );
-    screen.AddRow( "Back", "back" );
+    screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
     return true;
 }
 
@@ -525,19 +525,19 @@ bool WE_AdminUI_BuildAwards( const String &in params, int page, WE_UI_Screen @sc
     Client @target = @WE_AdminUI_Target( params );
     if ( @target == null )
     {
-        screen.title = "Player unavailable";
-        screen.AddRow( "Back", "back" );
+        screen.title = WE_T( WE_I18N_ADMIN_PLAYER_UNAVAILABLE );
+        screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
         return true;
     }
 
     int start;
     int end;
     page = WE_AdminUI_BeginPage( weAwardCount, page, WE_ADMIN_UI_PAGE_SIZE,
-        "Award", screen, start, end );
+        WE_T( WE_I18N_ADMIN_AWARD ), screen, start, end );
     for ( int i = start; i < end; i++ )
         screen.AddRow( weAwardTitle[i] + " (" + weAwardId[i] + ")", "award " + i );
     WE_AdminUI_AddPagerFor( screen, weAwardCount, page, WE_ADMIN_UI_PAGE_SIZE );
-    screen.AddRow( "Back", "back" );
+    screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
     return true;
 }
 
@@ -550,35 +550,35 @@ bool WE_AdminUI_BuildConfirm( const String &in node, const String &in params, WE
         WE_BanList_Reload();
         if ( WE_AdminUI_FindBanIndex( steamid, index ) )
         {
-            screen.title = "Unban " + WE_AdminUI_BanDisplay( index ) + "?";
-            screen.AddRow( "Confirm unban", "confirm" );
+            screen.title = WE_T( WE_I18N_ADMIN_UNBAN_TITLE, WE_AdminUI_BanDisplay( index ) );
+            screen.AddRow( WE_T( WE_I18N_ADMIN_CONFIRM_UNBAN ), "confirm" );
         }
         else
         {
-            screen.title = "Ban unavailable";
+            screen.title = WE_T( WE_I18N_ADMIN_BAN_UNAVAILABLE );
         }
-        screen.AddRow( "Cancel", "confirmunbanCancel" );
+        screen.AddRow( WE_T( WE_I18N_ADMIN_CANCEL ), "confirmunbanCancel" );
         return true;
     }
 
     Client @target = @WE_AdminUI_Target( params );
     if ( @target == null )
     {
-        screen.title = "Player unavailable";
-        screen.AddRow( "Back", "playerCancel" );
+        screen.title = WE_T( WE_I18N_ADMIN_PLAYER_UNAVAILABLE );
+        screen.AddRow( WE_T( WE_I18N_UI_BACK ), "playerCancel" );
         return true;
     }
     if ( node == "confirmban" )
     {
-        screen.title = "Ban " + WE_ClientDisplayName( target ) + "?";
-        screen.AddRow( "Confirm ban", "confirm" );
+        screen.title = WE_T( WE_I18N_ADMIN_BAN_TITLE, WE_ClientDisplayName( target ) );
+        screen.AddRow( WE_T( WE_I18N_ADMIN_CONFIRM_BAN ), "confirm" );
     }
     else
     {
-        screen.title = "Kick " + WE_ClientDisplayName( target ) + "?";
-        screen.AddRow( "Confirm kick", "confirm" );
+        screen.title = WE_T( WE_I18N_ADMIN_KICK_TITLE, WE_ClientDisplayName( target ) );
+        screen.AddRow( WE_T( WE_I18N_ADMIN_CONFIRM_KICK ), "confirm" );
     }
-    screen.AddRow( "Cancel", "playerCancel" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_CANCEL ), "playerCancel" );
     return true;
 }
 
@@ -587,15 +587,16 @@ bool WE_AdminUI_BuildConfirmAddAdmin( const String &in params, WE_UI_Screen @scr
     Client @target = @WE_AdminUI_Target( params );
     if ( @target == null )
     {
-        screen.title = "Player unavailable";
-        screen.AddRow( "Cancel", "addadminCancel" );
+        screen.title = WE_T( WE_I18N_ADMIN_PLAYER_UNAVAILABLE );
+        screen.AddRow( WE_T( WE_I18N_ADMIN_CANCEL ), "addadminCancel" );
         return true;
     }
     bool isGlobal = params.getToken( 3 ) == "g";
-    screen.title = "Add " + ( isGlobal ? "global" : "local" ) + " admin "
-        + WE_ClientDisplayName( target ) + "?";
-    screen.AddRow( "Confirm add", "confirm" );
-    screen.AddRow( "Cancel", "addadminCancel" );
+    String scope = isGlobal ? WE_T( WE_I18N_ADMIN_GLOBAL ) : WE_T( WE_I18N_ADMIN_LOCAL );
+    screen.title = WE_T( WE_I18N_ADMIN_ADD_ADMIN_CONFIRM, scope,
+        WE_ClientDisplayName( target ) );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_CONFIRM_ADD ), "confirm" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_CANCEL ), "addadminCancel" );
     return true;
 }
 
@@ -608,22 +609,24 @@ bool WE_AdminUI_BuildConfirmRemoveAdmin( const String &in params, WE_UI_Screen @
     int index = WE_Operators_FindManagedScoped( steamid, isGlobal );
     if ( index < 0 )
     {
-        screen.title = "Admin unavailable";
-        screen.AddRow( "Cancel", "removeadminCancel" );
+        screen.title = WE_T( WE_I18N_ADMIN_ADMIN_UNAVAILABLE );
+        screen.AddRow( WE_T( WE_I18N_ADMIN_CANCEL ), "removeadminCancel" );
         return true;
     }
     String display = WE_AdminUI_ResolveSteamDisplay( steamid,
         weOperatorsManagedNames[index], weOperatorsManagedClans[index] );
-    screen.title = "Remove " + ( isGlobal ? "global" : "local" ) + " admin " + display + "?";
-    screen.AddRow( "Confirm remove", "confirm" );
-    screen.AddRow( "Cancel", "removeadminCancel" );
+    String scope = isGlobal ? WE_T( WE_I18N_ADMIN_GLOBAL ) : WE_T( WE_I18N_ADMIN_LOCAL );
+    screen.title = WE_T( WE_I18N_ADMIN_REMOVE_ADMIN_CONFIRM, scope, display );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_CONFIRM_REMOVE ), "confirm" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_CANCEL ), "removeadminCancel" );
     return true;
 }
 
 bool WE_AdminUI_BuildAdminInfo( const String &in params, WE_UI_Screen @screen )
 {
-    screen.title = "Owner: " + WE_AdminUI_ResolveSteamDisplay( params, "", "" );
-    screen.AddRow( "Back", "back" );
+    screen.title = WE_T( WE_I18N_ADMIN_OWNER_TITLE,
+        WE_AdminUI_ResolveSteamDisplay( params, "", "" ) );
+    screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
     return true;
 }
 
@@ -632,32 +635,36 @@ bool WE_AdminUI_BuildBots( WE_UI_Screen @screen )
     int active = WE_Bots_ActiveCount();
     int requested = WE_Bots_RequestedCount();
     if ( WE_Bots_GametypeControlled() )
-        screen.title = "Bots " + active + " (gametype-controlled)";
+        screen.title = WE_T( WE_I18N_ADMIN_BOTS_TITLE_CONTROLLED, "" + active );
     else
-        screen.title = "Bots " + active + " active, " + requested + " requested";
+        screen.title = WE_T( WE_I18N_ADMIN_BOTS_TITLE, "" + active, "" + requested );
 
-    screen.AddRow( "Add bot", "addbot" );
-    screen.AddRow( "Remove bot", "removebot" );
-    screen.AddRow( "Respawn Bots", "respawnMenu" );
-    screen.AddRow( "Difficulty: " + WE_Bots_SkillLabel( WE_Bots_Skill() ), "skillMenu" );
-    screen.AddRow( "Personality: " + WE_Bots_PersonalityLabel(), "personalityMenu" );
-    screen.AddRow( "Dummy bots: " + ( WE_Bots_Dummy() ? "On" : "Off" ), "toggleDummy" );
-    screen.AddRow( "Back", "back" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_ADD_BOT ), "addbot" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_REMOVE_BOT ), "removebot" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_RESPAWN_BOTS ), "respawnMenu" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_DIFFICULTY,
+        WE_Bots_SkillLabel( WE_Bots_Skill() ) ), "skillMenu" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_PERSONALITY,
+        WE_Bots_PersonalityLabel() ), "personalityMenu" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_DUMMY,
+        WE_Bots_Dummy() ? WE_T( WE_I18N_ADMIN_ON ) : WE_T( WE_I18N_ADMIN_OFF ) ),
+        "toggleDummy" );
+    screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
     return true;
 }
 
 bool WE_AdminUI_BuildBotSkill( WE_UI_Screen @screen )
 {
-    screen.title = WE_Bots_SkillPending() ? "Bot difficulty (next map)" : "Bot difficulty";
+    screen.title = WE_Bots_SkillPending() ? WE_T( WE_I18N_ADMIN_BOT_DIFFICULTY_NEXT ) : WE_T( WE_I18N_ADMIN_BOT_DIFFICULTY );
     int current = WE_Bots_Skill();
     for ( int skill = 0; skill < WE_BOTS_SKILL_COUNT; skill++ )
     {
         String label = WE_Bots_SkillLabel( skill );
         if ( skill == current )
-            label += " (current)";
+            label += WE_T( WE_I18N_ADMIN_CURRENT );
         screen.AddRow( label, "botskill " + skill );
     }
-    screen.AddRow( "Back", "back" );
+    screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
     return true;
 }
 
@@ -666,17 +673,17 @@ bool WE_AdminUI_BuildBotPersonality( int page, WE_UI_Screen @screen )
     int start;
     int end;
     page = WE_AdminUI_BeginPage( WE_BOTS_PERSONALITY_CHOICES, page, WE_ADMIN_UI_BOT_PAGE_SIZE,
-        "Bot personality", screen, start, end );
+        WE_T( WE_I18N_ADMIN_BOT_PERSONALITY ), screen, start, end );
     int current = WE_Bots_PersonalityChoice();
     for ( int i = start; i < end; i++ )
     {
         String label = WE_Bots_PersonalityLabelAt( i );
         if ( i == current )
-            label += " (current)";
+            label += WE_T( WE_I18N_ADMIN_CURRENT );
         screen.AddRow( label, "botpersonality " + i );
     }
     WE_AdminUI_AddPagerFor( screen, WE_BOTS_PERSONALITY_CHOICES, page, WE_ADMIN_UI_BOT_PAGE_SIZE );
-    screen.AddRow( "Back", "back" );
+    screen.AddRow( WE_T( WE_I18N_UI_BACK ), "back" );
     return true;
 }
 
@@ -685,13 +692,13 @@ bool WE_AdminUI_BuildConfirmRespawnBots( WE_UI_Screen @screen )
     int active = WE_Bots_ActiveCount();
     if ( active <= 0 )
     {
-        screen.title = "No bots to respawn";
-        screen.AddRow( "Cancel", "respawnCancel" );
+        screen.title = WE_T( WE_I18N_ADMIN_NO_BOTS_RESPAWN );
+        screen.AddRow( WE_T( WE_I18N_ADMIN_CANCEL ), "respawnCancel" );
         return true;
     }
-    screen.title = "Respawn " + active + " bots?";
-    screen.AddRow( "Confirm respawn", "confirm" );
-    screen.AddRow( "Cancel", "respawnCancel" );
+    screen.title = WE_T( WE_I18N_ADMIN_RESPAWN_BOTS_TITLE, "" + active );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_CONFIRM_RESPAWN ), "confirm" );
+    screen.AddRow( WE_T( WE_I18N_ADMIN_CANCEL ), "respawnCancel" );
     return true;
 }
 
@@ -896,7 +903,7 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         Client @scopeTarget = @WE_AdminUI_Target( params );
         if ( @scopeTarget == null )
         {
-            transition.Go( "addadmin", "" + originPage, page, "Target disconnected." );
+            transition.Go( "addadmin", "" + originPage, page, WE_T( WE_I18N_ADMIN_TARGET_DISCONNECTED ) );
             return;
         }
         transition.Go( "confirmaddadmin",
@@ -960,29 +967,29 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         {
             int result = WE_Bots_AddOne();
             if ( result == WE_BOTS_FIXED )
-                transition.Redraw( WE_MSG_BOTS_FIXED );
+                transition.Redraw( WE_Theme_Color( "warn" ) + WE_T( WE_I18N_BOTS_FIXED ) );
             else if ( result == WE_BOTS_FULL )
-                transition.Redraw( WE_MSG_BOTS_FULL );
+                transition.Redraw( WE_Theme_Color( "error" ) + WE_T( WE_I18N_BOTS_FULL ) );
             else
-                transition.Redraw( WE_MSG_BOTS_ADDED );
+                transition.Redraw( WE_Theme_Color( "success" ) + WE_T( WE_I18N_BOTS_ADDED ) );
             return;
         }
         if ( action == "removebot" )
         {
             int result = WE_Bots_RemoveOne();
             if ( result == WE_BOTS_FIXED )
-                transition.Redraw( WE_MSG_BOTS_FIXED );
+                transition.Redraw( WE_Theme_Color( "warn" ) + WE_T( WE_I18N_BOTS_FIXED ) );
             else if ( result == WE_BOTS_NONE )
-                transition.Redraw( WE_MSG_BOTS_NONE );
+                transition.Redraw( WE_Theme_Color( "warn" ) + WE_T( WE_I18N_BOTS_NONE ) );
             else
-                transition.Redraw( WE_MSG_BOTS_REMOVED );
+                transition.Redraw( WE_Theme_Color( "success" ) + WE_T( WE_I18N_BOTS_REMOVED ) );
             return;
         }
         if ( action == "respawnMenu" )
         {
             if ( WE_Bots_ActiveCount() <= 0 )
             {
-                transition.Redraw( WE_MSG_BOTS_NO_ACTIVE );
+                transition.Redraw( WE_Theme_Color( "warn" ) + WE_T( WE_I18N_BOTS_NO_ACTIVE ) );
                 return;
             }
             transition.Go( "confirmrespawnbots", "", 1 );
@@ -1002,7 +1009,7 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         {
             bool enabled = !WE_Bots_Dummy();
             WE_Bots_SetDummy( enabled );
-            transition.Redraw( enabled ? WE_MSG_BOTS_DUMMY_ON : WE_MSG_BOTS_DUMMY_OFF );
+            transition.Redraw( enabled ? WE_Theme_Color( "success" ) + WE_T( WE_I18N_BOTS_DUMMY_ON ) : WE_Theme_Color( "success" ) + WE_T( WE_I18N_BOTS_DUMMY_OFF ) );
             return;
         }
         return;
@@ -1015,8 +1022,9 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
             return;
         if ( !WE_Bots_SetSkill( skill ) )
             return;
-        String message = WE_MSG_BOTS_SKILL_PREFIX + WE_Bots_SkillLabel( skill )
-            + WE_MSG_BOTS_SKILL_SUFFIX;
+        String message = WE_T( WE_I18N_BOTS_SKILL,
+            WE_Theme_Color( "success" ) + WE_Bots_SkillLabel( skill )
+            + WE_Theme_Color( "warn" ) );
         transition.Redraw( message );
         return;
     }
@@ -1029,8 +1037,9 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
             return;
         if ( !WE_Bots_SetPersonalityChoice( choice ) )
             return;
-        String message = WE_MSG_BOTS_PERSONALITY_PREFIX
-            + WE_Bots_PersonalityLabelAt( choice ) + WE_MSG_BOTS_PERSONALITY_SUFFIX;
+        String message = WE_T( WE_I18N_BOTS_PERSONALITY,
+            WE_Theme_Color( "success" ) + WE_Bots_PersonalityLabelAt( choice )
+            + WE_Theme_Color( "warn" ) );
         transition.Redraw( message );
         return;
     }
@@ -1047,10 +1056,10 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         int count = WE_Bots_RespawnAll();
         if ( count <= 0 )
         {
-            transition.Go( "bots", "", 1, WE_MSG_BOTS_NO_ACTIVE );
+            transition.Go( "bots", "", 1, WE_Theme_Color( "warn" ) + WE_T( WE_I18N_BOTS_NO_ACTIVE ) );
             return;
         }
-        transition.Go( "bots", "", 1, WE_MSG_BOTS_RESPAWN_PREFIX + count + ".\n" );
+        transition.Go( "bots", "", 1, WE_Theme_Color( "success" ) + WE_T( WE_I18N_BOTS_RESPAWN, "" + count ) );
         return;
     }
 
@@ -1071,22 +1080,22 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         {
             if ( !WE_BanList_Enabled() )
             {
-                transition.Go( "bans", "", page, WE_MSG_BAN_DISABLED );
+                transition.Go( "bans", "", page, WE_Theme_Color( "warn" ) + WE_T( WE_I18N_BAN_DISABLED ) );
                 return;
             }
             WE_BanList_Reload();
             int found = -1;
             if ( !WE_AdminUI_FindBanIndex( params, found ) )
             {
-                transition.Go( "bans", "", page, WE_MSG_UNBAN_GONE );
+                transition.Go( "bans", "", page, WE_Theme_Color( "warn" ) + WE_T( WE_I18N_UNBAN_GONE ) );
                 return;
             }
             if ( !WE_BanList_RemoveIndex( found ) )
             {
-                transition.Go( "bans", "", page, WE_MSG_STORAGE_FAILED );
+                transition.Go( "bans", "", page, WE_Theme_Color( "error" ) + WE_T( WE_I18N_STORAGE_FAILED ) );
                 return;
             }
-            transition.Go( "bans", "", page, WE_MSG_UNBAN_DONE );
+            transition.Go( "bans", "", page, WE_Theme_Color( "success" ) + WE_T( WE_I18N_UNBAN_DONE ) );
         }
         return;
     }
@@ -1104,31 +1113,31 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         bool isGlobal = params.getToken( 1 ) == "g";
         if ( !WE_ValidSteamId( steamid ) )
         {
-            transition.Go( "manageadmins", "", page, WE_MSG_ADMIN_MISSING );
+            transition.Go( "manageadmins", "", page, WE_Theme_Color( "warn" ) + WE_T( WE_I18N_ADMIN_MISSING ) );
             return;
         }
         if ( steamid == WE_SteamId( client ) )
         {
-            transition.Go( "manageadmins", "", page, WE_MSG_NO_SELF );
+            transition.Go( "manageadmins", "", page, WE_Theme_Color( "error" ) + WE_T( WE_I18N_NO_SELF ) );
             return;
         }
         if ( isGlobal && !WE_Operators_CanManageGlobal( client ) )
         {
-            transition.Go( "manageadmins", "", page, WE_MSG_STORAGE_FAILED );
+            transition.Go( "manageadmins", "", page, WE_Theme_Color( "error" ) + WE_T( WE_I18N_STORAGE_FAILED ) );
             return;
         }
         WE_Operators_Reload();
         if ( WE_Operators_FindManagedScoped( steamid, isGlobal ) < 0 )
         {
-            transition.Go( "manageadmins", "", page, WE_MSG_ADMIN_MISSING );
+            transition.Go( "manageadmins", "", page, WE_Theme_Color( "warn" ) + WE_T( WE_I18N_ADMIN_MISSING ) );
             return;
         }
         if ( !WE_Operators_RemoveManagedScoped( steamid, isGlobal ) )
         {
-            transition.Go( "manageadmins", "", page, WE_MSG_STORAGE_FAILED );
+            transition.Go( "manageadmins", "", page, WE_Theme_Color( "error" ) + WE_T( WE_I18N_STORAGE_FAILED ) );
             return;
         }
-        transition.Go( "manageadmins", "", page, WE_MSG_ADMIN_REMOVED );
+        transition.Go( "manageadmins", "", page, WE_Theme_Color( "success" ) + WE_T( WE_I18N_ADMIN_REMOVED ) );
         return;
     }
 
@@ -1145,43 +1154,43 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         Client @target = @WE_AdminUI_Target( params );
         if ( @target == null )
         {
-            transition.Go( "addadmin", "" + originPage, page, "Target disconnected." );
+            transition.Go( "addadmin", "" + originPage, page, WE_T( WE_I18N_ADMIN_TARGET_DISCONNECTED ) );
             return;
         }
         String steamid = WE_SteamId( target );
         if ( steamid.len() == 0 )
         {
-            transition.Go( "addadmin", "" + originPage, page, WE_MSG_ADMIN_NO_STEAM );
+            transition.Go( "addadmin", "" + originPage, page, WE_Theme_Color( "error" ) + WE_T( WE_I18N_ADMIN_NO_STEAM ) );
             return;
         }
         if ( WE_IsOperator( target ) )
         {
-            transition.Go( "manageadmins", "", originPage, WE_MSG_ADMIN_EXISTS );
+            transition.Go( "manageadmins", "", originPage, WE_Theme_Color( "warn" ) + WE_T( WE_I18N_ADMIN_EXISTS ) );
             return;
         }
         bool isGlobal = params.getToken( 3 ) == "g";
         if ( isGlobal && !WE_Operators_CanManageGlobal( client ) )
         {
-            transition.Go( "manageadmins", "", originPage, WE_MSG_STORAGE_FAILED );
+            transition.Go( "manageadmins", "", originPage, WE_Theme_Color( "error" ) + WE_T( WE_I18N_STORAGE_FAILED ) );
             return;
         }
         int result = WE_Operators_AddManagedScoped( steamid, target.name, target.clanName, isGlobal );
         if ( result == WE_OPERATORS_ADD_FULL )
         {
-            transition.Go( "manageadmins", "", originPage, WE_MSG_ADMIN_FULL );
+            transition.Go( "manageadmins", "", originPage, WE_Theme_Color( "error" ) + WE_T( WE_I18N_ADMIN_FULL ) );
             return;
         }
         if ( result == WE_OPERATORS_ADD_FAILED )
         {
-            transition.Go( "manageadmins", "", originPage, WE_MSG_STORAGE_FAILED );
+            transition.Go( "manageadmins", "", originPage, WE_Theme_Color( "error" ) + WE_T( WE_I18N_STORAGE_FAILED ) );
             return;
         }
         if ( result == WE_OPERATORS_ADD_EXISTS )
         {
-            transition.Go( "manageadmins", "", originPage, WE_MSG_ADMIN_EXISTS );
+            transition.Go( "manageadmins", "", originPage, WE_Theme_Color( "warn" ) + WE_T( WE_I18N_ADMIN_EXISTS ) );
             return;
         }
-        transition.Go( "manageadmins", "", originPage, WE_MSG_ADMIN_GRANTED );
+        transition.Go( "manageadmins", "", originPage, WE_Theme_Color( "success" ) + WE_T( WE_I18N_ADMIN_GRANTED ) );
         return;
     }
 
@@ -1197,26 +1206,26 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         Client @target = @WE_AdminUI_Target( params );
         if ( @target == null )
         {
-            WE_AdminUI_PlayerFallback( transition, params, "Target disconnected." );
+            WE_AdminUI_PlayerFallback( transition, params, WE_T( WE_I18N_ADMIN_TARGET_DISCONNECTED ) );
             return;
         }
         if ( @target == @client )
         {
-            transition.Go( "player", params, 1, WE_MSG_NO_SELF );
+            transition.Go( "player", params, 1, WE_Theme_Color( "error" ) + WE_T( WE_I18N_NO_SELF ) );
             return;
         }
         if ( node == "confirmkick" )
         {
-            WE_KickClient( target, WE_ADMIN_UI_REASON );
-            transition.Go( "player", params, 1, WE_MSG_KICK_DONE );
+            WE_KickClient( target, WE_T( WE_I18N_ADMIN_REASON ) );
+            transition.Go( "player", params, 1, WE_Theme_Color( "success" ) + WE_T( WE_I18N_KICK_DONE ) );
             return;
         }
         if ( !WE_BanList_Enabled() )
         {
-            transition.Go( "player", params, 1, WE_MSG_BAN_DISABLED );
+            transition.Go( "player", params, 1, WE_Theme_Color( "warn" ) + WE_T( WE_I18N_BAN_DISABLED ) );
             return;
         }
-        WE_Cmd_Ban_ApplyClient( client, target, WE_ADMIN_UI_REASON );
+        WE_Cmd_Ban_ApplyClient( client, target, WE_T( WE_I18N_ADMIN_REASON ) );
         transition.Go( "player", params, 1 );
         return;
     }
@@ -1224,7 +1233,7 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
     Client @target = @WE_AdminUI_Target( params );
     if ( @target == null )
     {
-        WE_AdminUI_PlayerFallback( transition, params, "Target disconnected." );
+        WE_AdminUI_PlayerFallback( transition, params, WE_T( WE_I18N_ADMIN_TARGET_DISCONNECTED ) );
         return;
     }
 
@@ -1234,27 +1243,27 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         {
             if ( we_feature_respawn.integer != 1 )
             {
-                transition.Redraw( WE_MSG_RESPAWN_DISABLED );
+                transition.Redraw( WE_Theme_Color( "warn" ) + WE_T( WE_I18N_RESPAWN_DISABLED ) );
                 return;
             }
             if ( !WE_Respawn_Apply( target ) )
             {
-                transition.Redraw( WE_MSG_RESPAWN_SPECTATOR );
+                transition.Redraw( WE_Theme_Color( "error" ) + WE_T( WE_I18N_RESPAWN_SPECTATOR ) );
                 return;
             }
-            WE_Print( target, WE_MSG_RESPAWN_NOTIFY );
-            transition.Redraw( WE_MSG_RESPAWN_DONE );
+            WE_Print( target, WE_Theme_Color( "warn" ) + WE_T( WE_I18N_RESPAWN_NOTIFY ) + "\n" );
+            transition.Redraw( WE_Theme_Color( "success" ) + WE_T( WE_I18N_RESPAWN_DONE ) );
             return;
         }
         if ( action == "strip" )
         {
             if ( we_feature_weapon.integer != 1 )
             {
-                transition.Redraw( WE_MSG_WEAPON_DISABLED );
+                transition.Redraw( WE_Theme_Color( "warn" ) + WE_T( WE_I18N_WEAPON_DISABLED ) );
                 return;
             }
             WE_Weapon_Strip( target );
-            transition.Redraw( WE_MSG_WEAPON_STRIP_DONE );
+            transition.Redraw( WE_Theme_Color( "success" ) + WE_T( WE_I18N_WEAPON_STRIP_DONE ) );
             return;
         }
         if ( action == "teamMenu" ) { transition.Go( "team", params, 1 ); return; }
@@ -1264,7 +1273,7 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         {
             if ( we_feature_awards.integer != 1 )
             {
-                transition.Redraw( WE_MSG_AWARDS_DISABLED );
+                transition.Redraw( WE_Theme_Color( "warn" ) + WE_T( WE_I18N_AWARDS_DISABLED ) );
                 return;
             }
             transition.Go( "giveaward", params, 1 );
@@ -1274,7 +1283,7 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         {
             if ( we_feature_awards.integer != 1 )
             {
-                transition.Redraw( WE_MSG_AWARDS_DISABLED );
+                transition.Redraw( WE_Theme_Color( "warn" ) + WE_T( WE_I18N_AWARDS_DISABLED ) );
                 return;
             }
             transition.Go( "removeaward", params, 1 );
@@ -1285,7 +1294,7 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         {
             if ( !WE_BanList_Enabled() )
             {
-                transition.Redraw( WE_MSG_BAN_DISABLED );
+                transition.Redraw( WE_Theme_Color( "warn" ) + WE_T( WE_I18N_BAN_DISABLED ) );
                 return;
             }
             transition.Go( "confirmban", params, 1 );
@@ -1298,7 +1307,7 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
     {
         if ( we_feature_changeteam.integer != 1 )
         {
-            transition.Redraw( WE_MSG_CHANGETEAM_DISABLED );
+            transition.Redraw( WE_Theme_Color( "warn" ) + WE_T( WE_I18N_CHANGETEAM_DISABLED ) );
             return;
         }
         int teamId = WE_AdminUI_ParseIntAfter( action, "team ", -1 );
@@ -1307,7 +1316,7 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         int result = WE_ChangeTeam_Apply( target, teamId );
         if ( result == WE_CHANGETEAM_SAME )
         {
-            transition.Redraw( WE_MSG_CHANGETEAM_SAME );
+            transition.Redraw( WE_Theme_Color( "warn" ) + WE_T( WE_I18N_CHANGETEAM_SAME ) );
             return;
         }
         if ( result != WE_CHANGETEAM_OK )
@@ -1315,8 +1324,8 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
             transition.Redraw();
             return;
         }
-        WE_Print( target, WE_MSG_CHANGETEAM_NOTIFY );
-        transition.Redraw( WE_MSG_CHANGETEAM_DONE );
+        WE_Print( target, WE_Theme_Color( "warn" ) + WE_T( WE_I18N_CHANGETEAM_NOTIFY ) + "\n" );
+        transition.Redraw( WE_Theme_Color( "success" ) + WE_T( WE_I18N_CHANGETEAM_DONE ) );
         return;
     }
 
@@ -1324,7 +1333,7 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
     {
         if ( we_feature_weapon.integer != 1 )
         {
-            transition.Redraw( WE_MSG_WEAPON_DISABLED );
+            transition.Redraw( WE_Theme_Color( "warn" ) + WE_T( WE_I18N_WEAPON_DISABLED ) );
             return;
         }
         int tag = WE_AdminUI_ParseIntAfter( action, "item ", -1 );
@@ -1333,18 +1342,18 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
         Item @item = @G_GetItem( tag );
         if ( @item == null || ( item.type & IT_WEAPON ) == 0 )
         {
-            transition.Redraw( WE_MSG_ITEM_NOT_FOUND );
+            transition.Redraw( WE_Theme_Color( "error" ) + WE_T( WE_I18N_ITEM_NOT_FOUND ) );
             return;
         }
         if ( node == "giveweapon" )
         {
             WE_Weapon_Give( target, item );
-            transition.Redraw( WE_MSG_WEAPON_GIVE_DONE );
+            transition.Redraw( WE_Theme_Color( "success" ) + WE_T( WE_I18N_WEAPON_GIVE_DONE ) );
         }
         else
         {
             WE_Weapon_Remove( target, item );
-            transition.Redraw( WE_MSG_WEAPON_REMOVE_DONE );
+            transition.Redraw( WE_Theme_Color( "success" ) + WE_T( WE_I18N_WEAPON_REMOVE_DONE ) );
         }
         return;
     }
@@ -1353,7 +1362,7 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
     {
         if ( we_feature_awards.integer != 1 )
         {
-            transition.Redraw( WE_MSG_AWARDS_DISABLED );
+            transition.Redraw( WE_Theme_Color( "warn" ) + WE_T( WE_I18N_AWARDS_DISABLED ) );
             return;
         }
         int idx = WE_AdminUI_ParseIntAfter( action, "award ", -1 );
@@ -1365,36 +1374,36 @@ void WE_AdminUI_Act( Client @client, const String &in node, const String &in par
             int result = WE_Awards_AdminGrant( target, id );
             if ( result == WE_AWARD_ADMIN_NO_STEAM )
             {
-                transition.Redraw( WE_MSG_AWARDS_NO_STEAM );
+                transition.Redraw( WE_Theme_Color( "error" ) + WE_T( WE_I18N_AWARDS_NO_STEAM ) );
                 return;
             }
             if ( result != WE_AWARD_ADMIN_OK )
             {
-                transition.Redraw( WE_MSG_AWARD_UNKNOWN );
+                transition.Redraw( WE_Theme_Color( "error" ) + WE_T( WE_I18N_AWARD_UNKNOWN ) );
                 return;
             }
-            transition.Redraw( WE_MSG_AWARD_GIVE_DONE );
+            transition.Redraw( WE_Theme_Color( "success" ) + WE_T( WE_I18N_AWARD_GIVE_DONE ) );
             return;
         }
         int result = WE_Awards_AdminRemove( target, id );
         if ( result == WE_AWARD_ADMIN_NO_STEAM )
         {
-            transition.Redraw( WE_MSG_AWARDS_NO_STEAM );
+            transition.Redraw( WE_Theme_Color( "error" ) + WE_T( WE_I18N_AWARDS_NO_STEAM ) );
             return;
         }
         if ( result == WE_AWARD_ADMIN_UNKNOWN )
         {
-            transition.Redraw( WE_MSG_AWARD_UNKNOWN );
+            transition.Redraw( WE_Theme_Color( "error" ) + WE_T( WE_I18N_AWARD_UNKNOWN ) );
             return;
         }
         if ( result == WE_AWARD_ADMIN_NONE )
         {
-            transition.Redraw( WE_MSG_AWARD_REMOVE_NONE );
+            transition.Redraw( WE_Theme_Color( "warn" ) + WE_T( WE_I18N_AWARD_REMOVE_NONE ) );
             return;
         }
         if ( result != WE_AWARD_ADMIN_OK )
             return;
-        transition.Redraw( WE_MSG_AWARD_REMOVE_DONE );
+        transition.Redraw( WE_Theme_Color( "success" ) + WE_T( WE_I18N_AWARD_REMOVE_DONE ) );
     }
 }
 

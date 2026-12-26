@@ -1,9 +1,9 @@
 // Safe mucu rendering. Warfork's client builds an RmlUi request of at most
 // MAX_STRING_CHARS (1024), then prepends "cmd " to every button command.
-// Labels are inserted as innerRML, so titles/labels are restricted to a safe
-// printable ASCII set before rendering.
+// Labels are inserted as innerRML, so titles/labels are restricted to safe
+// printable ASCII plus valid UTF-8 sequences (for example German umlauts).
 
-const String WE_UI_TEXT_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _-.,:!?/+=()@[]#";
+const String WE_UI_TEXT_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 _-.,:!?/+=()@[]#%";
 
 String WE_UI_CleanText( const String &in text, uint maxLen )
 {
@@ -11,17 +11,44 @@ String WE_UI_CleanText( const String &in text, uint maxLen )
         return "";
     String stripped = WE_StripColors( text );
     String clean = "";
-    for ( uint i = 0; i < stripped.len() && clean.len() < maxLen; i++ )
+    uint chars = 0;
+    uint i = 0;
+    while ( i < stripped.len() && chars < maxLen )
     {
         String ch = stripped.substr( i, 1 );
         if ( WE_CharInSet( ch, WE_UI_TEXT_CHARS ) )
+        {
             clean += ch;
-        else if ( clean.len() > 0 && clean.substr( clean.len() - 1, 1 ) != " " )
+            chars++;
+            i++;
+            continue;
+        }
+        uint n = 0;
+        if ( WE_Utf8_ValidAt( stripped, i, n ) && n > 1 )
+        {
+            if ( WE_Utf8_IsDisallowedControl( stripped, i, n ) )
+            {
+                if ( clean.len() > 0 && clean.substr( clean.len() - 1, 1 ) != " " )
+                {
+                    clean += " ";
+                    chars++;
+                }
+            }
+            else if ( chars < maxLen )
+            {
+                clean += stripped.substr( i, n );
+                chars++;
+            }
+            i += n;
+            continue;
+        }
+        if ( clean.len() > 0 && clean.substr( clean.len() - 1, 1 ) != " " )
+        {
             clean += " ";
+            chars++;
+        }
+        i++;
     }
-    clean = WE_Trim( clean );
-    if ( clean.len() > maxLen )
-        clean = clean.substr( 0, maxLen );
     return WE_Trim( clean );
 }
 
@@ -44,7 +71,7 @@ int WE_UI_SendScreen( Client @client, WE_UI_Provider @provider, const String &in
 
     String title = WE_UI_CleanText( screen.title, WE_UI_MAX_TITLE );
     if ( title.len() == 0 )
-        title = "Menu";
+        title = WE_T( WE_I18N_UI_MENU );
 
     String command = "mecu " + WE_UI_Quote( title );
     int rows = 0;

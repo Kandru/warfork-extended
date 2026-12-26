@@ -63,14 +63,14 @@ HOOK_SIGS: dict[str, tuple[str, str, str]] = {
 # Relative to src/we/ — order matters (deps first).
 WE_MODULES = (
     "core/version.as",
-    "core/strings.as",
     "core/cvars.as",
     "core/hook_types.as",
     "core/hooks.as",
-    "core/cmds.as",
     "utils/time.as",
     "utils/pagination.as",
     "utils/string.as",
+    "core/i18n.as",
+    "core/cmds.as",
     "utils/files.as",
     "storage/layout.as",
     "storage/locks.as",

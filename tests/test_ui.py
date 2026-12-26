@@ -66,7 +66,7 @@ class TestMenuFrameworkWiring(unittest.TestCase):
         self.assertNotIn("G_CmdExecute", menu)
         self.assertNotIn("client.execGameCommand", menu)
         commands = (SRC / "features" / "admin" / "commands.as").read_text(encoding="utf-8")
-        self.assertIn('WE_Cmds_Add( "we_admin", "", "Open the operator menu", true', commands)
+        self.assertIn('WE_Cmds_Add( "we_admin", "", WE_I18N_CMD_ADMIN_DESC, true', commands)
 
     def test_admin_settings_cover_every_user_cvar(self):
         settings = (SRC / "features" / "admin" / "ui" / "settings.as").read_text(
@@ -76,7 +76,7 @@ class TestMenuFrameworkWiring(unittest.TestCase):
         configured = set(re.findall(r"\bCvar\s+(we_[A-Za-z0-9_]+)\s*\(", cvars))
         expected = configured - {"we_owners", "we_startmap_done"}
         listed = set(
-            re.findall(r'WE_AdminSettings_Add\(\s*"([^"]+)"', settings)
+            re.findall(r'WE_AdminSettings_Add(?:Choice)?\(\s*"([^"]+)"', settings)
         )
         self.assertEqual(listed, expected)
         get_body = settings.split("String WE_AdminSettings_GetString", 1)[1].split(

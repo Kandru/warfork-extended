@@ -275,14 +275,21 @@ int WE_Stats_Clamp( int value, int low, int high )
     return value;
 }
 
+String WE_Stats_DisplayValue( const String &in value )
+{
+    if ( value == "unknown" )
+        return WE_T( WE_I18N_STATS_UNKNOWN );
+    return value;
+}
+
 String WE_Stats_ResultLabel( int result )
 {
     if ( result == WE_STATS_RESULT_WIN )
-        return "Win";
+        return WE_T( WE_I18N_STATS_RESULT_WIN );
     if ( result == WE_STATS_RESULT_LOSS )
-        return "Loss";
+        return WE_T( WE_I18N_STATS_RESULT_LOSS );
     if ( result == WE_STATS_RESULT_DRAW )
-        return "Draw";
+        return WE_T( WE_I18N_STATS_RESULT_DRAW );
     return "-";
 }
 
@@ -334,15 +341,16 @@ String WE_Stats_PeriodLabel()
     uint days = uint( WE_Stats_RetentionDays() );
     uint startDay = WE_Stats_PeriodStartDay();
     uint endDay = startDay + days - 1;
-    return WE_FormatUnixDate( startDay * 86400 ) + " to "
-        + WE_FormatUnixDate( endDay * 86400 ) + " (" + days + "d)";
+    return WE_T( WE_I18N_STATS_PERIOD_RANGE,
+        WE_FormatUnixDate( startDay * 86400 ),
+        WE_FormatUnixDate( endDay * 86400 ), "" + days );
 }
 
 String WE_Stats_ScopeLabel( const String &in scope )
 {
     if ( scope == WE_STATS_SCOPE_ALL )
-        return "Overall";
-    return "Period " + WE_Stats_PeriodLabel();
+        return WE_T( WE_I18N_STATS_OVERALL );
+    return WE_T( WE_I18N_STATS_PERIOD, WE_Stats_PeriodLabel() );
 }
 
 int WE_Stats_ModeCounter( const String &in event )
@@ -405,7 +413,7 @@ String WE_Stats_AmmoLabel( int ammo )
     case AMMO_WEAK_BOLTS: return "Weak bolts";
     case AMMO_WEAK_INSTAS: return "Weak instas";
     }
-    return "Ammo " + ammo;
+    return WE_T( WE_I18N_STATS_AMMO, "" + ammo );
 }
 
 String WE_Stats_FmtTwoDecimals( int numerator, int denominator )
@@ -447,7 +455,7 @@ String WE_Stats_PlayerLabel( const String &in name, const String &in steamid )
 {
     String label = WE_StripColors( name );
     if ( label.len() == 0 )
-        label = "(unknown)";
+        label = WE_T( WE_I18N_UNKNOWN );
     if ( steamid.len() == 0 )
         return label;
     return label + " (" + steamid + ")";

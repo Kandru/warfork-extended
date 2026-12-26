@@ -413,8 +413,8 @@ void WE_Awards_ApplyGrant( Client @client, int idx )
     }
 
     String title = weAwardTitle[idx];
-    String awardMsg = S_COLOR_YELLOW + "Award: " + S_COLOR_WHITE + title
-                      + S_COLOR_YELLOW + " (x" + count + ")";
+    String awardMsg = S_COLOR_YELLOW + WE_T( WE_I18N_AWARD_GRANTED_CENTER,
+        S_COLOR_WHITE + title + S_COLOR_YELLOW, "" + count );
 
     if ( we_awards_center_message.integer == 1 )
         client.addAward( awardMsg );
@@ -426,9 +426,8 @@ void WE_Awards_ApplyGrant( Client @client, int idx )
         if ( @selfEnt != null )
             WE_PrintMsg( selfEnt, prefix + awardMsg + "\n" );
 
-        String others = prefix + WE_StripColors( client.name ) + WE_MSG_AWARD_CHAT_GOT
-                        + S_COLOR_YELLOW + title
-                        + S_COLOR_YELLOW + " (x" + count + ")\n";
+        String others = prefix + WE_T( WE_I18N_AWARD_CHAT_GOT,
+            WE_StripColors( client.name ), S_COLOR_YELLOW + title, "" + count ) + "\n";
         for ( int i = 0; i < maxClients; i++ )
         {
             Client @other = @G_GetClient( i );
@@ -501,10 +500,11 @@ bool WE_Awards_RemoveIndex( Client @client, int idx )
 
     String title = weAwardTitle[idx];
     if ( count > 0 )
-        WE_Print( client, S_COLOR_YELLOW + "Award removed: " + S_COLOR_WHITE + title
-                             + S_COLOR_YELLOW + " (now x" + count + ")\n" );
+        WE_Print( client, S_COLOR_YELLOW + WE_T( WE_I18N_AWARD_REMOVED,
+            S_COLOR_WHITE + title + S_COLOR_YELLOW, "" + count ) + "\n" );
     else
-        WE_Print( client, S_COLOR_YELLOW + "Award removed: " + S_COLOR_WHITE + title + "\n" );
+        WE_Print( client, S_COLOR_YELLOW + WE_T( WE_I18N_AWARD_REMOVED_LAST,
+            S_COLOR_WHITE + title ) + "\n" );
     return true;
 }
 

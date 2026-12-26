@@ -14,6 +14,10 @@ set we_server_id ""
 // Extra G_Print on GT_* wrappers except GT_ThinkRules (dev builds)
 set we_debug "0"
 
+// Server-wide language for messages, command help, and menus: en or de.
+// German uses informal Du. Unsupported values fall back to en.
+set we_language "en"
+
 // Shared page size for paginated lists/tables (1-50)
 set we_pagination_page_size "10"
 

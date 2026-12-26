@@ -55,7 +55,7 @@ String WE_UI_PolicyReason()
         if ( lock.reason.len() > 0 )
             return lock.reason;
     }
-    return "Menus are temporarily unavailable.";
+    return WE_T( WE_I18N_UI_UNAVAILABLE );
 }
 
 // Remove outstanding tokens denied by current locks.

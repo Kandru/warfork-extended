@@ -128,12 +128,12 @@ bool WE_MapVote_Authorize( Client @client, const String &in node, const String &
     reason = "";
     if ( !WE_MapVote_FeatureOn() || !weMapVoteActive )
     {
-        reason = "Voting has ended.\n";
+        reason = WE_T( WE_I18N_MAPVOTE_ENDED );
         return false;
     }
     if ( !WE_MapVote_Eligible( client ) )
     {
-        reason = "You are not eligible to vote.\n";
+        reason = WE_T( WE_I18N_MAPVOTE_NOT_ELIGIBLE );
         return false;
     }
     return true;
@@ -153,7 +153,8 @@ int WE_MapVote_EligibleCount()
 
 void WE_MapVote_Announce( const String &in text )
 {
-    WE_PrintMsg( null, S_COLOR_ORANGE + "[Map vote] " + S_COLOR_WHITE + text + "\n" );
+    WE_PrintMsg( null, S_COLOR_ORANGE + WE_T( WE_I18N_MAPVOTE_PREFIX )
+        + S_COLOR_WHITE + text + "\n" );
 }
 
 void WE_MapVote_RemoveBallot( const String &in voter )
@@ -227,11 +228,11 @@ bool WE_MapVote_Start()
     weMapVoteEndsAt = levelTime + uint( WE_MapVote_TimeSeconds() * 1000 );
     int lockMode = we_mapvote_strict.integer == 1 ? WE_UI_LOCK_STRICT : WE_UI_LOCK_NORMAL;
     if ( !WE_UI_PolicyAcquire( WE_MAPVOTE_PROVIDER, lockMode,
-        "Map voting is in progress. Use we_vote to open the vote menu." ) )
+        WE_T( WE_I18N_MAPVOTE_IN_PROGRESS ) ) )
         return false;
     weMapVoteActive = true;
-    WE_MapVote_Announce( "Vote for the next map with we_vote (or the menu shown now). You have "
-        + WE_MapVote_TimeSeconds() + " seconds; voting again changes your choice." );
+    WE_MapVote_Announce( WE_T( WE_I18N_MAPVOTE_ANNOUNCE_START,
+        "" + WE_MapVote_TimeSeconds() ) );
 
     for ( int i = 0; i < maxClients; i++ )
         WE_MapVote_Offer( @G_GetClient( i ) );
@@ -262,15 +263,15 @@ void WE_MapVote_Finish()
 
     if ( winner < 0 || total == 0 )
     {
-        WE_MapVote_Announce( "No votes were cast; the normal map rotation will choose the next map." );
+        WE_MapVote_Announce( WE_T( WE_I18N_MAPVOTE_NO_VOTES ) );
         weMapVotePendingMap = "";
         return;
     }
 
     String mapName = weMapVoteMaps[winner];
     weMapVotePendingMap = mapName;
-    WE_MapVote_Announce( mapName + " won with " + bestCount + " of " + total
-        + " vote(s). Loading it now." );
+    WE_MapVote_Announce( WE_T( WE_I18N_MAPVOTE_WINNER, mapName,
+        "" + bestCount, "" + total ) );
 }
 
 bool WE_MapVote_Build( Client @client, const String &in node, const String &in params, int page, WE_UI_Screen @screen )
@@ -278,18 +279,20 @@ bool WE_MapVote_Build( Client @client, const String &in node, const String &in p
     if ( !weMapVoteActive || !WE_MapVote_Eligible( client ) )
         return false;
 
-    screen.title = "Map vote";
+    screen.title = WE_T( WE_I18N_MAPVOTE_TITLE );
     String voter = WE_UI_ClientIdentity( client );
     WE_MapVoteBallot@ mine = @WE_MapVote_FindBallot( voter );
     for ( uint i = 0; i < weMapVoteMaps.length(); i++ )
     {
         int count = WE_MapVote_CountFor( i );
-        String label = weMapVoteMaps[i] + " - " + count + ( count == 1 ? " vote" : " votes" );
+        String label = count == 1
+            ? WE_T( WE_I18N_MAPVOTE_VOTES_ONE, weMapVoteMaps[i], "" + count )
+            : WE_T( WE_I18N_MAPVOTE_VOTES_MANY, weMapVoteMaps[i], "" + count );
         if ( @mine != null && mine.choice == int( i ) )
-            label += " (yours)";
+            label += WE_T( WE_I18N_MAPVOTE_YOURS );
         screen.AddRow( label, "vote " + i );
     }
-    screen.AddRow( "Refresh vote counts", "refresh" );
+    screen.AddRow( WE_T( WE_I18N_MAPVOTE_REFRESH ), "refresh" );
     return true;
 }
 
@@ -298,7 +301,7 @@ void WE_MapVote_Act( Client @client, const String &in node, const String &in par
 {
     if ( !weMapVoteActive || !WE_MapVote_Eligible( client ) )
     {
-        transition.Done( "Voting has ended." );
+        transition.Done( WE_T( WE_I18N_MAPVOTE_ENDED ) );
         return;
     }
     if ( action == "refresh" )
@@ -336,9 +339,13 @@ void WE_MapVote_Act( Client @client, const String &in node, const String &in par
     }
     ballot.name = WE_ClientDisplayName( client );
 
-    String verb = changed ? "changed their vote to " : "voted for ";
-    WE_MapVote_Announce( ballot.name + verb + weMapVoteMaps[idx] + " ("
-        + WE_MapVote_CountFor( idx ) + ")." );
+    String count = "" + WE_MapVote_CountFor( idx );
+    if ( changed )
+        WE_MapVote_Announce( WE_T( WE_I18N_MAPVOTE_CHANGED, ballot.name,
+            weMapVoteMaps[idx], count ) );
+    else
+        WE_MapVote_Announce( WE_T( WE_I18N_MAPVOTE_VOTED, ballot.name,
+            weMapVoteMaps[idx], count ) );
     transition.Redraw();
 }
 
@@ -384,7 +391,7 @@ void WE_MapVote_OnMatchStateStarted()
     if ( state != MATCH_STATE_POSTMATCH )
     {
         if ( weMapVoteActive )
-            WE_MapVote_Announce( "Vote cancelled because the match state changed." );
+            WE_MapVote_Announce( WE_T( WE_I18N_MAPVOTE_CANCELLED_STATE ) );
         WE_MapVote_Clear();
     }
 }
@@ -393,7 +400,7 @@ void WE_MapVote_OnThink()
 {
     if ( weMapVoteActive && !WE_MapVote_FeatureOn() )
     {
-        WE_MapVote_Announce( "Vote cancelled because map voting was disabled." );
+        WE_MapVote_Announce( WE_T( WE_I18N_MAPVOTE_CANCELLED_DISABLED ) );
         WE_MapVote_Clear();
         return;
     }
@@ -442,7 +449,7 @@ bool WE_MapVote_OnCommandBefore( Client @client, const String &cmdString, const 
     if ( argsString.getToken( 0 ) != "map" )
         return false;
     if ( @client != null )
-        WE_Print( client, "Map voting is already in progress. Use we_vote.\n" );
+        WE_Print( client, WE_T( WE_I18N_MAPVOTE_ALREADY ) + "\n" );
     return true;
 }
 
@@ -450,12 +457,12 @@ bool WE_Cmd_Vote( Client @client, const String &argsString, int argc )
 {
     if ( !WE_MapVote_FeatureOn() )
     {
-        WE_Print( client, "Map voting is disabled.\n" );
+        WE_Print( client, WE_T( WE_I18N_MAPVOTE_DISABLED ) + "\n" );
         return true;
     }
     if ( !weMapVoteActive )
     {
-        WE_Print( client, "No map vote is running.\n" );
+        WE_Print( client, WE_T( WE_I18N_MAPVOTE_NONE ) + "\n" );
         return true;
     }
     WE_UI_OpenRoot( client, WE_MAPVOTE_PROVIDER );
@@ -471,7 +478,7 @@ void WE_MapVote_Register()
 {
     WE_UI_RegisterProvider( WE_MAPVOTE_PROVIDER, WE_UI_KIND_VOTE,
         @WE_MapVote_Build, @WE_MapVote_Act, @WE_MapVote_Authorize );
-    WE_Cmds_Add( "we_vote", "", "Open the active map vote", false, @WE_Cmd_Vote );
+    WE_Cmds_Add( "we_vote", "", WE_I18N_CMD_VOTE_DESC, false, @WE_Cmd_Vote );
     WE_Hooks_AddMatchStateFinishedBefore( @WE_MapVote_OnMatchStateFinished );
     WE_Hooks_AddMatchStateStartedAfter( @WE_MapVote_OnMatchStateStarted );
     WE_Hooks_AddThinkAfter( @WE_MapVote_OnThink );

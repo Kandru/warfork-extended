@@ -9,7 +9,7 @@ bool WE_ChangeTeam_IsJoinable( int teamId )
 void WE_ChangeTeam_PrintUsage( Client @client )
 {
     WE_Reply reply;
-    reply.AddLine( WE_MSG_CHANGETEAM_USAGE );
+    reply.AddLine( WE_T( WE_I18N_CHANGETEAM_USAGE ) );
     WE_Reply_AddPlayers( reply, true, true );
     WE_Reply_AddTeams( reply );
     reply.Send( client );
@@ -50,7 +50,7 @@ int WE_ChangeTeam_TeamFromQuery( Client @client, const String &in query )
         if ( WE_ChangeTeam_IsJoinable( id ) && @G_GetTeam( id ) != null )
             return id;
         WE_Reply reply;
-        reply.AddLine( WE_MSG_CHANGETEAM_INVALID );
+        reply.AddLine( WE_Theme_Color( "error" ) + WE_T( WE_I18N_CHANGETEAM_INVALID ) );
         WE_Reply_AddTeams( reply );
         reply.Send( client );
         return -1;
@@ -89,14 +89,14 @@ int WE_ChangeTeam_TeamFromQuery( Client @client, const String &in query )
     if ( kind == WE_MATCH_AMBIGUOUS )
     {
         WE_Reply reply;
-        reply.AddLine( WE_MSG_TEAM_AMBIGUOUS );
+        reply.AddLine( WE_Theme_Color( "error" ) + WE_T( WE_I18N_TEAM_AMBIGUOUS ) );
         WE_Reply_AddTeams( reply );
         reply.Send( client );
         return -1;
     }
 
     WE_Reply reply;
-    reply.AddLine( WE_MSG_TEAM_NOT_FOUND );
+    reply.AddLine( WE_Theme_Color( "error" ) + WE_T( WE_I18N_TEAM_NOT_FOUND ) );
     WE_Reply_AddTeams( reply );
     reply.Send( client );
     return -1;

@@ -41,14 +41,14 @@ void WE_Startmap_Think()
 
     if ( pool.length() == 0 )
     {
-        G_Print( WE_MSG_STARTMAP_NONE );
+        G_Print( "startmap: no installed maps in list\n" );
         return;
     }
 
     String pick = pool[rand() % pool.length()];
     Cvar mapname( "mapname", "", 0 );
     bool same = WE_EqualsIgnoreCase( pick, mapname.string );
-    G_Print( WE_MSG_STARTMAP_PREFIX + pick + ( same ? " (already loaded)\n" : "\n" ) );
+    G_Print( "startmap: " + pick + ( same ? " (already loaded)\n" : "\n" ) );
     if ( !same )
         G_CmdExecute( "map " + pick );
 }
